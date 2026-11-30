@@ -140,6 +140,17 @@ export async function startHmrBooking(params: {
       },
       products: [{ productInstanceId: product.productInstanceId, insuredPersonAllocations: [{ insuredPersonId: 1, coInsured: false }] }],
     },
+  }).catch((error) => {
+    // 4019: this person already has a HanseMerkur policy for (part of) these dates.
+    if (error instanceof HmrApiError && error.code === "4019") {
+      const existing = error.message.match(/PolNo\s*([A-Z0-9]+)/i)?.[1];
+      throw new QuoteError(
+        `${customer.givenName} is already insured with HanseMerkur for these dates${existing ? ` (policy ${existing})` : ""}. ` +
+          "Please check your email for your documents, or contact support@insurbe.com if this is not right.",
+        409,
+      );
+    }
+    throw error;
   });
   const policyNumber = booking.policyDetail?.policyNumber;
   if (!policyNumber) throw new HmrApiError("HanseMerkur returned no policy number", 502);

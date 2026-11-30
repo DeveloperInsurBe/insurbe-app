@@ -13,9 +13,32 @@ const SITUATIONS: { id: HmrProductSlug; icon: typeof Plane; title: string; text:
   { id: "foreign-guests", icon: Users, title: "I'm visiting Germany", text: "Guest stay or family visit – up to 5 years" },
 ];
 
-const applyHref = (product: HmrProduct) => `/products/incomingvisaseakers/apply/${product.slug}`;
+/** Event the price form (HmrQuote) listens to, so "Apply now" can preselect a product there. */
+export const HMR_CHOOSE_EVENT = "hmr:choose";
 
-function ProductCard({ product, recommended, dimmed }: { product: HmrProduct; recommended: boolean; dimmed: boolean }) {
+/**
+ * With booking on InsurBe (HMR_BOOKING_ENABLED) "Apply now" goes to our price
+ * form; otherwise to the product page with HanseMerkur's own booking link.
+ */
+const applyProps = (product: HmrProduct, booking: boolean) =>
+  booking
+    ? {
+        href: "#get-your-price",
+        onClick: () => window.dispatchEvent(new CustomEvent(HMR_CHOOSE_EVENT, { detail: product.slug })),
+      }
+    : { href: `/products/incomingvisaseakers/apply/${product.slug}` };
+
+function ProductCard({
+  product,
+  recommended,
+  dimmed,
+  booking,
+}: {
+  product: HmrProduct;
+  recommended: boolean;
+  dimmed: boolean;
+  booking: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const accent = ACCENT_STYLES[product.accent];
 
@@ -92,7 +115,7 @@ function ProductCard({ product, recommended, dimmed }: { product: HmrProduct; re
 
       <div className="mt-auto pt-7">
         <Link
-          href={applyHref(product)}
+          {...applyProps(product, booking)}
           className={`group inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r ${
             accent.gradient
           } px-6 py-3.5 font-semibold text-white transition hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
@@ -107,7 +130,7 @@ function ProductCard({ product, recommended, dimmed }: { product: HmrProduct; re
   );
 }
 
-export default function IncomingProducts() {
+export default function IncomingProducts({ bookingEnabled = false }: { bookingEnabled?: boolean }) {
   const [situation, setSituation] = useState<HmrProductSlug | null>(null);
   const reduceMotion = useReducedMotion();
 
@@ -164,6 +187,7 @@ export default function IncomingProducts() {
               product={product}
               recommended={situation === product.slug}
               dimmed={situation !== null && situation !== product.slug}
+              booking={bookingEnabled}
             />
           ))}
         </div>
@@ -211,7 +235,7 @@ export default function IncomingProducts() {
                   {HMR_PRODUCTS.map((product) => (
                     <td key={product.slug} className="px-5 py-4">
                       <Link
-                        href={applyHref(product)}
+                        {...applyProps(product, bookingEnabled)}
                         className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                       >
                         Apply <ArrowRight className="h-3.5 w-3.5" aria-hidden />

@@ -35,7 +35,7 @@ export default async function IncomingVisaSeekersPage() {
     <main>
       <IncomingHero />
       {quotes ? <HmrQuote countries={countries} reasons={HMR_REASONS.map((reason) => ({ ...reason }))} bookingEnabled={hmrBookingEnabled()} /> : null}
-      <IncomingProducts />
+      <IncomingProducts bookingEnabled={quotes && hmrBookingEnabled()} />
       <IncomingInfo booking={quotes && hmrBookingEnabled()} />
     </main>
   );
