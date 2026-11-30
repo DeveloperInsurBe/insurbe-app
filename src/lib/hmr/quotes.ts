@@ -130,7 +130,7 @@ export async function fetchQuotes(input: QuoteInput): Promise<QuoteProduct[]> {
   const body = {
     metadata: { requestorId: HMR_REQUESTOR_ID, partnerId: HMR_TERMINAL_ID },
     coveredEvent: {
-      bookingConfirmationDate: new Date().toISOString(),
+      bookingConfirmationDate: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`, // start of today: HanseMerkur rejects "future" times if clocks differ
       eventStartDate: iso(input.startDate),
       eventEndDate: iso(input.endDate),
       arrivalDate: iso(input.arrivalDate),

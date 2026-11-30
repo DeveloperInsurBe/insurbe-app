@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { getCountriesCollection } from "@/lib/countries";
 import { HMR_REASONS, hmrQuotesEnabled } from "@/lib/hmr/quotes";
+import { hmrBookingEnabled } from "@/lib/hmr/bookings";
 import HmrQuote from "./HmrQuote";
 import IncomingHero from "./IncomingHero";
 import IncomingInfo from "./IncomingInfo";
@@ -33,9 +34,9 @@ export default async function IncomingVisaSeekersPage() {
   return (
     <main>
       <IncomingHero />
-      {quotes ? <HmrQuote countries={countries} reasons={HMR_REASONS.map((reason) => ({ ...reason }))} /> : null}
+      {quotes ? <HmrQuote countries={countries} reasons={HMR_REASONS.map((reason) => ({ ...reason }))} bookingEnabled={hmrBookingEnabled()} /> : null}
       <IncomingProducts />
-      <IncomingInfo />
+      <IncomingInfo booking={quotes && hmrBookingEnabled()} />
     </main>
   );
 }

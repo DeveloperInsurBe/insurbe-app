@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, FileText, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, FileText, Loader2, Lock, ShieldCheck, X } from "lucide-react";
 
 type Product = {
   insuranceCompany: string;
@@ -38,9 +38,11 @@ const inputClass =
 export default function HmrQuote({
   countries,
   reasons,
+  bookingEnabled = false,
 }: {
   countries: { code: string; name: string }[];
   reasons: { value: string; label: string }[];
+  bookingEnabled?: boolean;
 }) {
   const defaults = useMemo(() => {
     const arrival = plusDays(14);
@@ -55,6 +57,9 @@ export default function HmrQuote({
     reason: "STUDENT_PRIVATE",
   });
   const [products, setProducts] = useState<Product[] | null>(null);
+  // The details the shown prices were calculated for (the form may change afterwards).
+  const [quotedFor, setQuotedFor] = useState<typeof form | null>(null);
+  const [selected, setSelected] = useState<Product | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -64,6 +69,7 @@ export default function HmrQuote({
     event.preventDefault();
     setError("");
     setProducts(null);
+    setSelected(null);
     setLoading(true);
     try {
       const response = await fetch("/api/hmr/quotes", {
@@ -74,6 +80,7 @@ export default function HmrQuote({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "Prices are not available right now.");
       setProducts(data.products ?? []);
+      setQuotedFor(form);
     } catch (quoteError) {
       setError((quoteError as Error).message);
     } finally {
@@ -205,7 +212,15 @@ export default function HmrQuote({
                         </div>
                       ) : null}
                       <div className="mt-auto pt-4">
-                        {product.slug ? (
+                        {bookingEnabled ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelected(product)}
+                            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#820ad1] text-sm font-semibold text-white hover:bg-[#6d08b0]"
+                          >
+                            Book now <ArrowRight size={16} />
+                          </button>
+                        ) : product.slug ? (
                           <Link
                             href={`/products/incomingvisaseakers/apply/${product.slug}`}
                             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#820ad1] text-sm font-semibold text-white hover:bg-[#6d08b0]"
@@ -239,13 +254,161 @@ export default function HmrQuote({
                   </div>
                 ) : null}
                 <p className="mt-4 text-xs text-gray-500">
-                  Prices come live from HanseMerkur and are final for the details above. You book and pay on HanseMerkur&apos;s secure booking page.
+                  Prices come live from HanseMerkur and are final for the details above.{" "}
+                  {bookingEnabled ? "You pay on HanseMerkur's secure payment page." : "You book and pay on HanseMerkur's secure booking page."}
                 </p>
               </>
             )}
           </div>
         ) : null}
       </div>
+      {selected && quotedFor ? (
+        <BookingDialog product={selected} quote={quotedFor} countries={countries} onClose={() => setSelected(null)} />
+      ) : null}
     </section>
+  );
+}
+
+const EMPTY_CUSTOMER = {
+  givenName: "",
+  surname: "",
+  email: "",
+  telephone: "",
+  streetName: "",
+  streetNumber: "",
+  postalCode: "",
+  cityName: "",
+  countryIsoCode: "DE",
+};
+type CustomerKey = keyof typeof EMPTY_CUSTOMER;
+
+/** Name, contact and address, then on to HanseMerkur's secure payment page. */
+function BookingDialog({
+  product,
+  quote,
+  countries,
+  onClose,
+}: {
+  product: Product;
+  quote: Record<string, string>;
+  countries: { code: string; name: string }[];
+  onClose: () => void;
+}) {
+  const [customer, setCustomer] = useState(EMPTY_CUSTOMER);
+  const [accepted, setAccepted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const set = (key: CustomerKey, value: string) => setCustomer((current) => ({ ...current, [key]: value }));
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setSending(true);
+    try {
+      const response = await fetch("/api/hmr/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quote,
+          productId: product.productId,
+          insuranceCompany: product.insuranceCompany,
+          customer,
+          acceptedDocuments: accepted,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.approvalUrl) throw new Error(data?.error || "The booking could not be started.");
+      window.location.href = data.approvalUrl;
+    } catch (bookingError) {
+      setError((bookingError as Error).message);
+      setSending(false);
+    }
+  };
+
+  const field = (key: CustomerKey, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block">
+      <span className="mb-1 block text-sm font-semibold text-gray-700">{label}</span>
+      <input value={customer[key]} onChange={(e) => set(key, e.target.value)} className={inputClass} {...props} />
+    </label>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Book your insurance">
+      <form onSubmit={submit} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400">Book your insurance</p>
+            <h3 className="text-lg font-bold leading-snug text-gray-900">{product.title}</h3>
+            <p className="text-sm text-gray-600">
+              <b className="text-[#820ad1]">{money(product.premium, product.currency)}</b> · {shortDate(product.contractBegin)} – {shortDate(product.contractEnd)}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} disabled={sending} aria-label="Close" className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {field("givenName", "First name", { required: true, autoComplete: "given-name", maxLength: 60 })}
+          {field("surname", "Last name", { required: true, autoComplete: "family-name", maxLength: 60 })}
+          {field("email", "Email", { required: true, type: "email", autoComplete: "email", maxLength: 120 })}
+          {field("telephone", "Phone (optional)", { type: "tel", autoComplete: "tel", maxLength: 30 })}
+        </div>
+        <p className="mt-4 text-sm font-semibold text-gray-900">Your address</p>
+        <p className="text-xs text-gray-500">Your address in Germany, or your home address if you don&apos;t have one yet.</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_120px]">
+          {field("streetName", "Street", { required: true, autoComplete: "address-line1", maxLength: 100 })}
+          {field("streetNumber", "No.", { required: true, maxLength: 20 })}
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {field("postalCode", "Postal code", { required: true, autoComplete: "postal-code", maxLength: 10 })}
+          {field("cityName", "City", { required: true, autoComplete: "address-level2", maxLength: 100 })}
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold text-gray-700">Country</span>
+            <select required value={customer.countryIsoCode} onChange={(e) => set("countryIsoCode", e.target.value)} className={inputClass}>
+              <option value="DE">Germany</option>
+              {countries.map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="mt-4 flex items-start gap-2 text-sm text-gray-700">
+          <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-4 w-4 accent-[#820ad1]" />
+          <span>
+            I have read the product information and insurance terms
+            {product.documents.length ? " (" : ""}
+            {product.documents.map((document, index) => (
+              <span key={document.type}>
+                {index ? ", " : ""}
+                <a href={document.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#820ad1] hover:underline">
+                  {document.label}
+                </a>
+              </span>
+            ))}
+            {product.documents.length ? ")" : ""} and want to book this insurance.
+          </span>
+        </label>
+
+        {error ? (
+          <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <AlertCircle size={16} className="mt-0.5 shrink-0" /> {error}
+          </p>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={sending}
+          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#820ad1] to-[#a855f7] text-sm font-semibold text-white shadow-lg shadow-[#820ad1]/25 disabled:opacity-60"
+        >
+          {sending ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}
+          {sending ? "Reserving your insurance…" : `Continue to secure payment · ${money(product.premium, product.currency)}`}
+        </button>
+        <p className="mt-2 text-center text-xs text-gray-500">Payment happens on HanseMerkur&apos;s secure page – we never see your card details.</p>
+      </form>
+    </div>
   );
 }

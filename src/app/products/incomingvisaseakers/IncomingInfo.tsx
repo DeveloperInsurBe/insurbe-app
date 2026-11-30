@@ -45,7 +45,33 @@ const FAQS = [
   },
 ];
 
-export default function IncomingInfo() {
+/** Texts used when customers book and pay through InsurBe (HMR_BOOKING_ENABLED). */
+const BOOKING_STEPS = [
+  {
+    icon: MousePointerClick,
+    title: "Get your price",
+    text: "Answer five quick questions and see live prices from HanseMerkur – then pick the offer that matches your stay.",
+  },
+  {
+    icon: CreditCard,
+    title: "Book and pay securely",
+    text: "Enter your name and address here, then pay on HanseMerkur's secure payment page by card, SEPA or PayPal.",
+  },
+  {
+    icon: FileCheck2,
+    title: "Get your documents",
+    text: "You see your confirmation right after payment, and HanseMerkur sends your insurance documents by email – ready for your visa or registration.",
+  },
+];
+
+const BOOKING_FAQ = {
+  q: "Who handles the booking and payment?",
+  a: "You book through InsurBe and pay on HanseMerkur's secure payment page – InsurBe never sees your card or bank details. Your insurance contract is with HanseMerkur Reiseversicherung AG (or its group company ADVIGON for some products), who provide the cover and handle claims.",
+};
+
+export default function IncomingInfo({ booking = false }: { booking?: boolean }) {
+  const steps = booking ? BOOKING_STEPS : STEPS;
+  const faqs = booking ? FAQS.map((faq) => (faq.q === BOOKING_FAQ.q ? BOOKING_FAQ : faq)) : FAQS;
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const reduceMotion = useReducedMotion();
 
@@ -55,7 +81,7 @@ export default function IncomingInfo() {
         {/* HOW IT WORKS */}
         <h2 className="text-center text-3xl font-bold text-gray-900 sm:text-4xl">How it works</h2>
         <ol className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {STEPS.map(({ icon: Icon, title, text }, index) => (
+          {steps.map(({ icon: Icon, title, text }, index) => (
             <motion.li
               key={title}
               initial={reduceMotion ? false : { opacity: 0, y: 16 }}
@@ -80,7 +106,7 @@ export default function IncomingInfo() {
         <div className="mx-auto mt-20 max-w-3xl">
           <h2 className="text-center text-3xl font-bold text-gray-900">Frequently asked questions</h2>
           <div className="mt-8 divide-y divide-gray-200 rounded-3xl border border-gray-200 bg-white">
-            {FAQS.map((faq, index) => {
+            {faqs.map((faq, index) => {
               const open = openFaq === index;
               return (
                 <div key={faq.q}>
