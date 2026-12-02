@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import { getCountriesCollection } from "@/lib/countries";
 import BlockedAccountHero from "./BlockedAccountHero";
-import BlockedAccountInfo from "./BlockedAccountInfo";
 import BlockedAccountPlanner from "./BlockedAccountPlanner";
+import { BlockedAccountBenefits, BlockedAccountFeatures, BlockedAccountStudentInfo } from "./BlockedAccountSections";
 
 export const metadata: Metadata = {
   title: "Blocked Account for Germany (Sperrkonto) | InsurBe",
@@ -30,8 +30,10 @@ export default async function BlockedAccountPage() {
   return (
     <main>
       <BlockedAccountHero />
+      <BlockedAccountFeatures />
+      <BlockedAccountBenefits />
+      <BlockedAccountStudentInfo />
       <BlockedAccountPlanner countries={countries} />
-      <BlockedAccountInfo />
     </main>
   );
 }
