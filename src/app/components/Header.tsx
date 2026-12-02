@@ -12,6 +12,7 @@ import {
   Users,
   Globe,
   GraduationCap,
+  Landmark,
   LogOut,
   UserPlus,
   User,
@@ -42,6 +43,8 @@ const navLinks = [
       { name: "Family", href: "/products/pensionProducts", icon: "👨‍👩‍👧‍👦" },
       { name: "Visa Seekers", href: "/products/visaSeakers", icon: "✈️" },
       { name: "Students", href: "/products/students", icon: "🎓" },
+      // Blocked account page (src/app/blocked-account) – not an insurance, but shown here for students and visa seekers.
+      { name: "Blocked Account", href: "/blocked-account", icon: "🏦" },
     ],
   },
   { name: "Enterprise", href: "/enterprise" },
@@ -276,7 +279,7 @@ const Header = () => {
                               Insurance Products
                             </h3>
 
-                            <div className="grid grid-cols-4 gap-6">
+                            <div className="grid grid-cols-5 gap-5">
                               {link.submenu.map((item, index) => {
                                 const getIcon = (name: string) => {
                                   switch (name) {
@@ -296,6 +299,10 @@ const Header = () => {
                                       return (
                                         <GraduationCap className="w-7 h-7 text-sky-600" />
                                       );
+                                    case "Blocked Account":
+                                      return (
+                                        <Landmark className="w-7 h-7 text-violet-600" />
+                                      );
                                     default:
                                       return null;
                                   }
@@ -311,6 +318,8 @@ const Header = () => {
                                       return "bg-emerald-50";
                                     case "Students":
                                       return "bg-sky-50";
+                                    case "Blocked Account":
+                                      return "bg-violet-50";
                                     default:
                                       return "bg-gray-50";
                                   }
@@ -331,7 +340,7 @@ const Header = () => {
                                         setShowProducts(false);
                                         router.push(item.href);
                                       }}
-                                      className="group h-60 p-6 rounded-2xl border border-gray-200 hover:border-primary hover:shadow-xl transition-all bg-white cursor-pointer"
+                                      className="group h-full min-h-60 p-5 rounded-2xl border border-gray-200 hover:border-primary hover:shadow-xl transition-all bg-white cursor-pointer"
                                     >
                                       <div className="flex flex-col h-full">
                                         {/* ICON */}
@@ -382,6 +391,8 @@ const Header = () => {
                                             "Insurance solutions for visa and relocation needs"}
                                           {item.name === "Students" &&
                                             "Affordable and flexible insurance plans for students"}
+                                          {item.name === "Blocked Account" &&
+                                            "Proof of funds for your German student visa"}
                                         </p>
                                       </div>
                                     </div>

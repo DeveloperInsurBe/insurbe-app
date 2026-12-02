@@ -356,3 +356,32 @@ model DakDraft {
   @@index([email])
   @@index([status, purgeAfter])
 }
+
+/// Blocked account (Sperrkonto) leads from insurbe.com/blocked-account.
+/// Kept separate from insurance applications: a lead is a request for help, not an application.
+model BlockedAccountLead {
+  id                 String    @id @default(cuid())
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  firstName          String
+  lastName           String
+  email              String
+  phone              String?
+  countryOfResidence String?
+  /// Euro per month the customer planned with the calculator
+  monthlyAmount      Int?
+  durationMonths     Int?
+  /// YYYY-MM, when studies / the stay start
+  plannedStart       String?
+  message            String?
+  consentAt          DateTime  @db.Timestamptz(6)
+  consentVersion     String
+  partnerId          String?
+  source             String?
+  /// new | contacted | done | not_interested
+  status             String    @default("new")
+  teamEmailSentAt    DateTime? @db.Timestamptz(6)
+  confirmationSentAt DateTime? @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([email])
+}

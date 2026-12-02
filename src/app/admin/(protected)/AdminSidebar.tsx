@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  Landmark,
   LogOut,
   Menu,
   ReceiptText,
@@ -51,6 +52,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/admin/dak", label: "DAK Portal", icon: ShieldCheck },
       { href: "/admin/dak-bulk", label: "DAK bulk uploads", icon: FileSpreadsheet },
       { href: "/admin/mawsita", label: "Mawsita", icon: FolderOpen },
+      { href: "/admin/blocked-account-leads", label: "Blocked account leads", icon: Landmark },
     ],
   },
 ];
