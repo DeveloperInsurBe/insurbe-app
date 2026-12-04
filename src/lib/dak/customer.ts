@@ -1,5 +1,6 @@
 import { prisma } from "../prisma";
-import { caseStatus, ensureDakCases } from "./cases";
+import { dakAddressReminderEnabled, dakAddressState } from "./addressState";
+import { applicantFromPayload, caseStatus, ensureDakCases } from "./cases";
 import { DAK_CUSTOMER_STATUS, isDakStatus } from "./statuses";
 
 /** Customer side of the DAK portal is switched on per environment. */
@@ -30,6 +31,7 @@ export async function getCustomerDakApplications(email: string) {
     where: { insuranceApplicationId: { in: ids } },
     orderBy: { submittedAt: "desc" },
     include: {
+      insuranceApplication: { select: { payload: true } },
       events: { where: { toStatus: { not: null } }, orderBy: { createdAt: "asc" }, select: { toStatus: true, createdAt: true } },
       requests: {
         where: { status: "open" },
@@ -45,6 +47,9 @@ export async function getCustomerDakApplications(email: string) {
     const wording = DAK_CUSTOMER_STATUS[status];
     const active = status === "Active";
     const closed = status === "Cancelled" || status === "Not Eligible";
+    const addressState = dakAddressReminderEnabled()
+      ? dakAddressState({ ...item, country: applicantFromPayload(item.insuranceApplication.payload).country })
+      : null;
 
     return {
       applicationNumber: item.caseNumber,
@@ -73,6 +78,17 @@ export async function getCustomerDakApplications(email: string) {
       membership: active ? { number: item.membershipNumber, startDate: item.confirmedStartDate } : null,
       letter: active && item.documents[0] ? { id: item.documents[0].id, name: item.documents[0].name } : null,
       reason: closed ? item.closedReason : null,
+      /** German address: null when not asked (feature off, address already German, or closed). */
+      germanAddress: addressState
+        ? {
+            // "due" once the arrival date has passed: the dashboard then highlights it.
+            due: addressState === "pending" || addressState === "overdue",
+            arrivalDate: item.arrivalDate,
+            address: item.germanAddressAt
+              ? { street: item.germanStreet ?? "", postalCode: item.germanPostalCode ?? "", city: item.germanCity ?? "" }
+              : null,
+          }
+        : null,
     };
   });
 }

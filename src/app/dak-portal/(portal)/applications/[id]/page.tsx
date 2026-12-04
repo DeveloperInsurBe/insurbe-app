@@ -8,6 +8,7 @@ import { AlertCircle, ArrowLeft, CalendarDays, FolderOpen, LayoutGrid, Lock, Mes
 import { canDak, isDakFinal, type DakAction } from "@/lib/dak/statuses";
 import { api, BASE, fmtLongDate, type DakCaseDetail } from "../../../_lib/client";
 import ActionDrawer, { type DrawerKind } from "../../../_components/application/ActionDrawer";
+import { GermanAddressCard, GermanAddressPill } from "../../../_components/application/GermanAddress";
 import { ApplicantTab, DocumentsTab, OverviewTab, RequestsTab } from "../../../_components/application/Tabs";
 import { Button, ErrorState, initials, LoadingState, Panel, StatusBadge } from "../../../_components/ui";
 
@@ -114,6 +115,7 @@ export default function DakApplicationPage({ params }: { params: Promise<{ id: s
                 </span>
               )}
               {!locked && <DuePill due={application.due} />}
+              <GermanAddressPill state={application.germanAddress?.state} />
             </p>
           </div>
         </div>
@@ -156,6 +158,8 @@ export default function DakApplicationPage({ params }: { params: Promise<{ id: s
           </button>
         </div>
       )}
+
+      <GermanAddressCard key={application.germanAddress?.arrivalDate ?? ""} application={application} onChanged={load} />
 
       {/* TABS */}
       <div role="tablist" aria-label="Application sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">
