@@ -185,6 +185,15 @@ model DakCase {
   /// YYYY-MM-DD
   confirmedStartDate     String?
   contributionCategory   String?
+  /// German address reminder (src/lib/dak/address.ts). YYYY-MM-DD from the
+  /// university letter, entered by the reviewer.
+  arrivalDate            String?
+  germanStreet           String?
+  germanPostalCode       String?
+  germanCity             String?
+  germanAddressAt        DateTime?
+  addressRemindersSent   Int                  @default(0)
+  addressReminderSentAt  DateTime?
   insuranceApplication   InsuranceApplication @relation(fields: [insuranceApplicationId], references: [id], onDelete: Cascade)
   events                 DakEvent[]
   requests               DakInfoRequest[]

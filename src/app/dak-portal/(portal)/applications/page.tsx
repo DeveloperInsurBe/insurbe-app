@@ -8,6 +8,7 @@ import { ArrowDown, ArrowDownUp, ArrowUp, ChevronDown, ChevronRight, Download, L
 
 import { DAK_CATEGORIES, DAK_STATUSES, isDakStatus, type DakCategory, type DakStatus } from "@/lib/dak/statuses";
 import { api, applicationHref, fmtDate, type DakListRow } from "../../_lib/client";
+import { GermanAddressPill } from "../../_components/application/GermanAddress";
 import {
   Avatar,
   Button,
@@ -274,6 +275,11 @@ export default function DakApplicationsPage() {
                             <span>
                               <span className="block font-medium text-slate-900 group-hover:text-violet-800">{app.name}</span>
                               <span className="block text-xs text-slate-500">{fmtDate(app.birthDate)}</span>
+                              {(app.address === "pending" || app.address === "overdue") && (
+                                <span className="mt-1 block">
+                                  <GermanAddressPill state={app.address} />
+                                </span>
+                              )}
                             </span>
                           </Link>
                         </td>
@@ -337,6 +343,7 @@ export default function DakApplicationsPage() {
                         {app.category && (
                           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{app.category}</span>
                         )}
+                        {(app.address === "pending" || app.address === "overdue") && <GermanAddressPill state={app.address} />}
                       </div>
                       <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs">
                         <div>

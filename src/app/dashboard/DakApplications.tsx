@@ -2,7 +2,7 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, Download, Loader2, Paperclip, Send, X, XCircle } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, Download, Home, Loader2, Paperclip, Send, X, XCircle } from "lucide-react";
 
 import type { CustomerDakApplication } from "@/lib/dak/customer";
 
@@ -158,6 +158,120 @@ function ReplyForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** German address reminder: the customer adds or corrects their address in Germany. */
+function GermanAddressBox({
+  applicationNumber,
+  info,
+  onSaved,
+}: {
+  applicationNumber: string;
+  info: NonNullable<CustomerDakApplication["germanAddress"]>;
+  onSaved: () => void;
+}) {
+  const [editing, setEditing] = useState(!info.address);
+  const [street, setStreet] = useState(info.address?.street ?? "");
+  const [postalCode, setPostalCode] = useState(info.address?.postalCode ?? "");
+  const [city, setCity] = useState(info.address?.city ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await postJson(`/api/customer/dak/${encodeURIComponent(applicationNumber)}/address`, { street, postalCode, city });
+      setSaved(true);
+      setEditing(false);
+      onSaved();
+    } catch (saveError) {
+      setError((saveError as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const highlight = info.due && !info.address;
+  const input =
+    "mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10";
+
+  return (
+    <div className={`mt-4 rounded-xl border px-4 py-3 ${highlight ? "border-amber-200 bg-amber-50/40" : "border-gray-100"}`}>
+      <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${highlight ? "text-amber-700" : "text-gray-600"}`}>
+        <Home className="w-3.5 h-3.5" /> Your address in Germany
+      </p>
+
+      {!editing && info.address ? (
+        <>
+          <p className="mt-1 text-xs text-gray-800">
+            {info.address.street}, {info.address.postalCode} {info.address.city}
+          </p>
+          {saved && (
+            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Thank you. DAK has your German address now.
+            </p>
+          )}
+          <button type="button" onClick={() => setEditing(true)} className="mt-2 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+            Change address
+          </button>
+        </>
+      ) : (
+        <form onSubmit={submit} className="mt-1">
+          <p className="text-xs text-gray-600">
+            {highlight
+              ? "Welcome to Germany! DAK needs your German address, for example to send you your health insurance card."
+              : "Once you live in Germany, please add your German address here so DAK can send you your health insurance card."}
+            {info.arrivalDate && !info.address && <> Your arrival according to your university letter: {formatDate(info.arrivalDate)}.</>}
+          </p>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-[2fr_1fr_1.5fr] gap-2">
+            <label className="block">
+              <span className="text-[11px] font-semibold text-gray-600">Street and house number</span>
+              <input value={street} onChange={(event) => setStreet(event.target.value)} maxLength={120} autoComplete="street-address" className={input} />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-semibold text-gray-600">Postal code</span>
+              <input
+                value={postalCode}
+                onChange={(event) => setPostalCode(event.target.value.replace(/\D/g, "").slice(0, 5))}
+                inputMode="numeric"
+                autoComplete="postal-code"
+                placeholder="10115"
+                className={input}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-semibold text-gray-600">City</span>
+              <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={80} autoComplete="address-level2" className={input} />
+            </label>
+          </div>
+          {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[11px] text-red-700">{error}</p>}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors disabled:opacity-60"
+            >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {saving ? "Saving…" : "Save address"}
+            </button>
+            {info.address && (
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={saving}
+                className="px-4 py-2 border border-gray-200 text-gray-600 text-xs font-semibold rounded-xl hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -323,6 +437,11 @@ function DakCard({ app, index, onChanged }: { app: CustomerDakApplication; index
               </a>
             )}
           </div>
+        )}
+
+        {/* German address (after arrival) */}
+        {app.germanAddress && (
+          <GermanAddressBox applicationNumber={app.applicationNumber} info={app.germanAddress} onSaved={onChanged} />
         )}
 
         {/* Reason (cancelled / not accepted) */}

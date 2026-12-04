@@ -1,6 +1,6 @@
 import { prisma } from "../prisma";
 import { DAK_REVIEWER_ROLE } from "./roles";
-import { sendDakReviewerAlert } from "./emails";
+import { sendDakReviewerAlert, type DakReviewerAlertKind } from "./emails";
 
 export const siteUrl = () => (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://insurbe.com").replace(/\/+$/, "");
 
@@ -10,7 +10,7 @@ export const siteUrl = () => (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLI
  * Local testing: APPLICATIONS_TEAM_EMAIL_OVERRIDE sends the alert only there.
  */
 export async function notifyDakReviewers(alert: {
-  kind: "new_application" | "customer_response";
+  kind: DakReviewerAlertKind;
   caseNumber: string;
   applicantName: string;
 }) {

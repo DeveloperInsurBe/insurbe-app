@@ -130,25 +130,73 @@ export function sendDakSupportTicketEmail(ticket: { reviewerName: string; review
   });
 }
 
-/** Alert to DAK reviewers: a new application or a customer reply is waiting. */
+/** Reminder to the customer: please add your German address (German address reminder). */
+export function sendDakAddressReminderEmail(
+  customer: Customer,
+  reminder: { arrivalDate: string; reminder: number; of: number },
+  /** Customer dashboard, when customers can add the address there. */
+  dashboardUrl?: string,
+) {
+  return send({
+    from: FROM,
+    to: customer.email,
+    replyTo: DAK_SUPPORT_EMAIL,
+    subject:
+      reminder.reminder === 1
+        ? `Please add your German address – DAK application ${customer.caseNumber}`
+        : `Reminder: please add your German address – DAK application ${customer.caseNumber}`,
+    html: layout(
+      "Welcome to Germany! Please add your German address",
+      `<p style="margin:0 0 12px">Dear ${escapeHtml(customer.name)},</p>
+       <p style="margin:0 0 12px">According to your university letter you arrived in Germany around <b>${formatDate(`${reminder.arrivalDate}T12:00:00Z`)}</b>.
+       DAK needs your <b>German address</b> for your health insurance <b>${customer.caseNumber}</b>, for example to send you your health insurance card.</p>
+       ${
+         dashboardUrl
+           ? `<p style="margin:0 0 16px">Please sign in to your InsurBe account and add your address on your DAK application. It only takes a minute.</p>
+              <p style="margin:0 0 16px"><a href="${dashboardUrl}" style="background:#820ad1;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Add my German address</a></p>`
+           : `<p style="margin:0 0 16px">Please reply to this email with your German address (street and house number, postal code, city).</p>`
+       }
+       <p style="margin:0;color:#6b7280;font-size:13px">Already added it? Then you can ignore this email.</p>`,
+    ),
+  });
+}
+
+export type DakReviewerAlertKind = "new_application" | "customer_response" | "address_updated";
+
+const REVIEWER_ALERTS: Record<
+  DakReviewerAlertKind,
+  { subject: (caseNumber: string) => string; title: string; text: (name: string, caseNumber: string) => string }
+> = {
+  new_application: {
+    subject: (caseNumber) => `New DAK application ${caseNumber}`,
+    title: "New DAK application",
+    text: (name, caseNumber) => `A new application from <b>${name}</b> (<b>${caseNumber}</b>) is waiting for review.`,
+  },
+  customer_response: {
+    subject: (caseNumber) => `Customer replied – DAK application ${caseNumber}`,
+    title: "A customer has replied",
+    text: (name, caseNumber) => `<b>${name}</b> responded to your information request on <b>${caseNumber}</b>.`,
+  },
+  address_updated: {
+    subject: (caseNumber) => `German address added – DAK application ${caseNumber}`,
+    title: "German address added",
+    text: (name, caseNumber) => `<b>${name}</b> added their German address to <b>${caseNumber}</b>.`,
+  },
+};
+
+/** Alert to DAK reviewers: a new application, a customer reply or a German address is waiting. */
 export function sendDakReviewerAlert(
   to: string,
-  alert: { kind: "new_application" | "customer_response"; caseNumber: string; applicantName: string; link: string },
+  alert: { kind: DakReviewerAlertKind; caseNumber: string; applicantName: string; link: string },
 ) {
-  const isNew = alert.kind === "new_application";
+  const copy = REVIEWER_ALERTS[alert.kind];
   return send({
     from: FROM,
     to,
-    subject: isNew
-      ? `New DAK application ${alert.caseNumber}`
-      : `Customer replied – DAK application ${alert.caseNumber}`,
+    subject: copy.subject(alert.caseNumber),
     html: layout(
-      isNew ? "New DAK application" : "A customer has replied",
-      `<p style="margin:0 0 12px">${
-        isNew
-          ? `A new application from <b>${escapeHtml(alert.applicantName)}</b> (<b>${alert.caseNumber}</b>) is waiting for review.`
-          : `<b>${escapeHtml(alert.applicantName)}</b> responded to your information request on <b>${alert.caseNumber}</b>.`
-      }</p>
+      copy.title,
+      `<p style="margin:0 0 12px">${copy.text(escapeHtml(alert.applicantName), alert.caseNumber)}</p>
        <p style="margin:20px 0"><a href="${alert.link}" style="background:#820ad1;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Open in the DAK portal</a></p>
        <p style="margin:0;color:#6b7280;font-size:13px">You receive this email because you are a reviewer in the DAK Provider Portal.</p>`,
     ),

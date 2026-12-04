@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../prisma";
+import { dakAddressReminderEnabled, dakAddressState } from "./addressState";
 import { notifyDakReviewers } from "./notify";
 import {
   DAK_ACTIONS,
@@ -204,6 +205,8 @@ export function serializeListRow(item: ListCase, now = new Date()) {
     openRequests: isDakFinal(status) ? 0 : item.requests.length,
     ageDays: isDakFinal(status) ? null : Math.max(0, Math.floor((now.getTime() - item.submittedAt.getTime()) / DAY_MS)),
     due: isDakFinal(status) ? null : dueState(item.requests, now),
+    /** German address reminder; null while DAK_ADDRESS_REMINDER is off or no address is needed. */
+    address: dakAddressReminderEnabled() ? dakAddressState({ ...item, country: applicant.country }) : null,
   };
 }
 
