@@ -10,6 +10,7 @@ import PlanDocumentDownloads from "./PlanDocumentDownloads";
 import { usePremiumStore } from "@/app/stores/premiumStore";
 import { useJourneyStore } from "@/app/stores/journeyStore";
 import { useDocumentStore } from "@/app/stores/documentStore";
+import { fetchHmrJourneyPremium, isHmrJourneyCard } from "./hmrJourneyQuote";
 
 // ✅ Health Answer Types
 interface HealthAnswer {
@@ -113,7 +114,9 @@ export default function ComparePlans() {
 
       let resultIndex = 0;
 
-      const updatedProducts = availableProducts.map((product: any) => {
+      // Read the latest list, so a HanseMerkur price that arrived first is kept.
+      const latestProducts = useJourneyStore.getState().availableProducts;
+      const updatedProducts = latestProducts.map((product: any) => {
         if (product.id === "hallesche-premium" && premiumProduct) {
           const data = results[resultIndex++];
           setHalleschePremiumDocs(data.documents || []);
@@ -145,6 +148,50 @@ export default function ComparePlans() {
 
     fetchPremiums();
   }, []);
+
+  // ✅ Live HanseMerkur price for the HMR card (stays "€..." when there is none).
+  // While it loads, every card shows the loader, so all prices appear together.
+  const HMR_WAIT_MS = 10_000;
+  const hmrFetchedRef = useRef(false);
+  const [hmrPending, setHmrPending] = useState(false);
+
+  useEffect(() => {
+    if (hmrFetchedRef.current) return;
+    const hmrCard = availableProducts?.find(
+      (p: any) => isHmrJourneyCard(p.id) && p.premium == null,
+    );
+    if (!hmrCard) {
+      setHmrPending(false);
+      return;
+    }
+    hmrFetchedRef.current = true;
+    setHmrPending(true);
+
+    const { selectedCountry } = useJourneyStore.getState();
+    const timeout = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), HMR_WAIT_MS),
+    );
+    Promise.race([
+      fetchHmrJourneyPremium(hmrCard.id, {
+        dob,
+        selectedCountry,
+        employmentStatus,
+      }),
+      timeout,
+    ]).then((monthly) => {
+      if (monthly != null) {
+        const store = useJourneyStore.getState();
+        store.setAvailableProducts(
+          store.availableProducts.map((product: any) =>
+            product.id === hmrCard.id
+              ? { ...product, premium: monthly, loading: false }
+              : product,
+          ),
+        );
+      }
+      setHmrPending(false);
+    });
+  }, [availableProducts, dob, employmentStatus]);
   // ✅ Transform store products to display format
   const plans = useMemo(() => {
     if (!availableProducts || availableProducts.length === 0) {
@@ -251,10 +298,10 @@ export default function ComparePlans() {
         tariffIds: product.tariffIds,
         documentCount: product.documentCount || 0,
         provider: product.provider,
-        loading: product.loading || false,
+        loading: product.loading || hmrPending || false,
       };
     });
-  }, [availableProducts, employmentStatus]);
+  }, [availableProducts, employmentStatus, hmrPending]);
 
   // Determine which card should be highlighted initially
   const getRecommendedPlanId = () => {
@@ -485,6 +532,9 @@ export default function ComparePlans() {
     visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
   };
 
+  // Hooks must run before the early return below (React rules of hooks).
+  const { halleschePremiumDocs } = useDocumentStore();
+
   // ✅ Show loading state if no products yet
   if (plans.length === 0) {
     return (
@@ -498,7 +548,6 @@ export default function ComparePlans() {
       </div>
     );
   }
-  const { halleschePremiumDocs } = useDocumentStore();
   const downloadPDF = (base64: string, fileName: string) => {
     const byteCharacters = atob(base64);
 
@@ -651,11 +700,19 @@ export default function ComparePlans() {
                       className="flex flex-col xs:flex-row xs:items-baseline xs:gap-1 gap-0.5"
                     >
                       {plan.loading ? (
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
-                          <span className="text-sm text-gray-600 font-medium">
-                            Loading...
-                          </span>
+                        <div
+                          className="flex flex-col gap-2"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <div className="price-shimmer h-9 sm:h-10 w-36 sm:w-40 rounded-xl bg-gradient-to-r from-purple-100 via-violet-100 to-purple-50" />
+                          <div className="flex items-center gap-2">
+                            <span className="price-shimmer h-3 w-14 rounded-full bg-purple-100" />
+                            <span className="text-xs font-medium text-purple-500">
+                              Fetching live price
+                            </span>
+                            <span className="sr-only">Loading price</span>
+                          </div>
                         </div>
                       ) : (
                         <>
@@ -678,7 +735,9 @@ export default function ComparePlans() {
                             {plan.period}
                           </span>
 
-                          {plan.id === "tk" && (
+                          {(plan.id === "tk" ||
+                            (isHmrJourneyCard(plan.id) &&
+                              plan.price !== "...")) && (
                             <span className="text-xs xs:text-sm text-gray-500 font-medium order-first xs:order-none">
                               (approx.)
                             </span>
@@ -771,9 +830,17 @@ export default function ComparePlans() {
                   className={`w-full  py-4 rounded-4xl font-bold cursor-pointer transition-all mt-auto shadow-lg focus:outline-none focus:ring-4 disabled:opacity-50 disabled:cursor-not-allowed  
                    ${plan.buttonColor} `}
                 >
-                  {plan.loading
-                    ? "Loading..."
-                    : plan.available
+                  {plan.loading ? (
+                    <span className="inline-flex items-center gap-1.5" aria-label="Loading">
+                      {[0, 1, 2].map((dot) => (
+                        <span
+                          key={dot}
+                          className="loader-dot h-2 w-2 rounded-full bg-current"
+                          style={{ animationDelay: `${dot * 0.16}s` }}
+                        />
+                      ))}
+                    </span>
+                  ) : plan.available
                       ? "Apply Now →"
                       : "Apply Now →"}
                 </motion.button>
