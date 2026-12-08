@@ -1,4 +1,5 @@
 import { prisma } from "../prisma";
+import { serializeDakAddress } from "./addressState";
 import { applicantFromPayload, caseStatus, dueState } from "./cases";
 import { isDakStatus } from "./statuses";
 
@@ -90,6 +91,8 @@ export async function loadDakCaseDetail(caseNumber: string) {
       createdAt: request.createdAt.toISOString(),
     })),
     documents: item.documents.map(serializeDocument),
+    /** German address reminder; null while DAK_ADDRESS_REMINDER is off. */
+    germanAddress: serializeDakAddress({ ...item, country: applicant.country }),
     testTools: dakTestToolsEnabled(),
   };
 }
