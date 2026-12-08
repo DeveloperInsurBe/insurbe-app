@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Geist, Geist_Mono, Jost, Lexend } from "next/font/google";
+import localFont from "next/font/local";
 
 import "./globals.css";
 
@@ -12,26 +12,30 @@ import LayoutWrapper from "./components/LayoutWrapper";
 import { Toaster } from "sonner";
 import ReferralCapture from "./components/ReferralCapture";
 
-const geistSans = Geist({
+// Fonts are kept in the repo (latin subset, variable weight) instead of
+// next/font/google, so the build never has to download them from Google.
+const geistSans = localFont({
+  src: "./fonts/Geist-Variable-latin.woff2",
+  weight: "100 900",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/GeistMono-Variable-latin.woff2",
+  weight: "100 900",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
 });
 
-const jost = Jost({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const jost = localFont({
+  src: "./fonts/Jost-Variable-latin.woff2",
+  weight: "400 700",
   variable: "--font-jost",
   display: "swap",
 });
 
-const lexend = Lexend({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const lexend = localFont({
+  src: "./fonts/Lexend-Variable-latin.woff2",
+  weight: "400 700",
   variable: "--font-lexend",
   display: "swap",
 });
