@@ -2,6 +2,7 @@
   "crons": [
     { "path": "/api/cron/dak-bulk", "schedule": "0 6 * * *" },
     { "path": "/api/cron/hmr-bookings", "schedule": "30 6 * * *" },
-    { "path": "/api/cron/dak-address", "schedule": "0 8 * * *" }
+    { "path": "/api/cron/dak-address", "schedule": "0 8 * * *" },
+    { "path": "/api/cron/dak-overdue", "schedule": "30 7 * * *" }
   ]
 }
