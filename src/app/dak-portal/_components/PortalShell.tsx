@@ -8,6 +8,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   Bell,
+  BellRing,
+  ChevronDown,
   ChevronRight,
   CircleHelp,
   FileText,
@@ -25,7 +27,7 @@ import {
 
 import { api, applicationHref, BASE, browserSessionEnded, fmtAgo } from "../_lib/client";
 import CommandPalette from "./CommandPalette";
-import { Avatar, initials } from "./ui";
+import { Avatar, ProfileAvatar } from "./ui";
 
 const COLLAPSE_KEY = "dak-portal-sidebar-collapsed";
 const NOTIFICATIONS_POLL_MS = 60_000;
@@ -384,29 +386,41 @@ function ProfileMenu({ reviewer }: { reviewer: ShellReviewer }) {
         onClick={() => setOpen((value) => !value)}
         aria-label="Account menu"
         aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-1 transition hover:bg-slate-100 sm:pr-3"
+        className={`flex items-center gap-2.5 rounded-full border py-1 pl-1 pr-1 transition lg:pr-3 ${
+          open ? "border-violet-200 bg-violet-50/70" : "border-transparent hover:border-slate-200 hover:bg-white"
+        }`}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#8b2be2] to-[#5b21b6] text-xs font-bold text-white">
-          {initials(reviewer.name)}
+        <ProfileAvatar size="sm" online />
+        <span className="hidden min-w-0 text-left lg:block">
+          <span className="block max-w-[160px] truncate text-sm font-semibold leading-tight text-slate-900">{reviewer.name}</span>
+          <span className="block text-[11px] font-medium text-violet-600">DAK Reviewer</span>
         </span>
-        <span className="hidden text-left sm:block">
-          <span className="block text-sm font-medium leading-tight text-slate-900">{reviewer.name}</span>
-          <span className="block text-[11px] text-slate-500">DAK</span>
-        </span>
+        <ChevronDown
+          className={`hidden h-4 w-4 text-slate-400 transition-transform lg:block ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
             {...popover}
-            className="absolute right-0 top-12 z-50 w-64 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+            className="absolute right-0 top-14 z-50 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
           >
-            <div className="px-3 py-2.5">
-              <p className="text-sm font-semibold text-slate-900">{reviewer.name}</p>
-              <p className="truncate text-xs text-slate-500">{reviewer.email}</p>
+            <div className="flex items-center gap-3 bg-gradient-to-br from-violet-50 via-white to-white px-4 py-4">
+              <ProfileAvatar size="md" online />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900">{reviewer.name}</p>
+                <p className="truncate text-xs text-slate-500">{reviewer.email}</p>
+                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> DAK Reviewer · Active
+                </span>
+              </div>
             </div>
-            <div className="my-1 h-px bg-slate-100" />
+            <div className="h-px bg-slate-100" />
+            <div className="p-1.5">
             {[
               { href: `${BASE}/account`, label: "Account & Security", icon: UserRound },
+              { href: `${BASE}/account?tab=notifications`, label: "Notifications", icon: BellRing },
               { href: `${BASE}/help`, label: "Help & Support", icon: CircleHelp },
             ].map(({ href, label, icon: Icon }) => (
               <Link
@@ -426,6 +440,7 @@ function ProfileMenu({ reviewer }: { reviewer: ShellReviewer }) {
             >
               <LogOut className="h-4 w-4" aria-hidden /> Sign out
             </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

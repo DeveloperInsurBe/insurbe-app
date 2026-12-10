@@ -161,7 +161,8 @@ export function sendDakAddressReminderEmail(
   });
 }
 
-export type DakReviewerAlertKind = "new_application" | "customer_response" | "address_updated";
+import type { DakReviewerAlertKind } from "./notificationPrefs";
+export type { DakReviewerAlertKind } from "./notificationPrefs";
 
 const REVIEWER_ALERTS: Record<
   DakReviewerAlertKind,
@@ -182,9 +183,15 @@ const REVIEWER_ALERTS: Record<
     title: "German address added",
     text: (name, caseNumber) => `<b>${name}</b> added their German address to <b>${caseNumber}</b>.`,
   },
+  request_overdue: {
+    subject: (caseNumber) => `Information request overdue – DAK application ${caseNumber}`,
+    title: "Information request overdue",
+    text: (name, caseNumber) =>
+      `The due date of your information request on <b>${caseNumber}</b> has passed, and <b>${name}</b> has not replied yet.`,
+  },
 };
 
-/** Alert to DAK reviewers: a new application, a customer reply or a German address is waiting. */
+/** Alert to DAK reviewers: a new application, a customer reply, a German address or an overdue request. */
 export function sendDakReviewerAlert(
   to: string,
   alert: { kind: DakReviewerAlertKind; caseNumber: string; applicantName: string; link: string },
@@ -198,7 +205,7 @@ export function sendDakReviewerAlert(
       copy.title,
       `<p style="margin:0 0 12px">${copy.text(escapeHtml(alert.applicantName), alert.caseNumber)}</p>
        <p style="margin:20px 0"><a href="${alert.link}" style="background:#820ad1;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Open in the DAK portal</a></p>
-       <p style="margin:0;color:#6b7280;font-size:13px">You receive this email because you are a reviewer in the DAK Provider Portal.</p>`,
+       <p style="margin:0;color:#6b7280;font-size:13px">You receive this email because you are a reviewer in the DAK Provider Portal. You can choose which emails you get under Account &amp; Security → Notifications.</p>`,
     ),
   });
 }

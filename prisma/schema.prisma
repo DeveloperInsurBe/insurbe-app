@@ -26,6 +26,11 @@ model User {
   commissionRate         Int?
   /// DAK portal: newest notification the reviewer has seen
   dakNotificationsSeenAt DateTime?
+  /// DAK portal: which emails the reviewer wants (Account → Notifications).
+  dakEmailNewApplication Boolean         @default(true)
+  dakEmailCustomerReply  Boolean         @default(true)
+  dakEmailGermanAddress  Boolean         @default(true)
+  dakEmailRequestOverdue Boolean         @default(true)
   /// Agents: the team admin who onboarded them (null = managed by the superadmin)
   teamAdminId            String?
   /// Team admins: highest commission per application (EUR) they may give their agents
@@ -236,6 +241,8 @@ model DakInfoRequest {
   status       String    @default("open")
   response     String?
   respondedAt  DateTime?
+  /// When reviewers were emailed that the due date passed (sent once)
+  overdueNotifiedAt DateTime?
   createdById  String
   createdAt    DateTime  @default(now())
   case         DakCase   @relation(fields: [caseId], references: [id], onDelete: Cascade)

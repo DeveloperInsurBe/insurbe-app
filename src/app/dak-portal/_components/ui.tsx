@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { animate, AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Search, UserRound, X } from "lucide-react";
 
 import type { DakStatus } from "@/lib/dak/statuses";
 
@@ -301,6 +301,27 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${tone} ${sizes[size]}`} aria-hidden>
       {initials(name)}
+    </span>
+  );
+}
+
+/** The signed-in reviewer's picture: a default profile icon (no photos yet). */
+export function ProfileAvatar({ size = "md", online = false }: { size?: "sm" | "md" | "xl"; online?: boolean }) {
+  const sizes = {
+    sm: { box: "h-9 w-9", icon: "h-[18px] w-[18px]", dot: "h-2.5 w-2.5" },
+    md: { box: "h-11 w-11", icon: "h-5 w-5", dot: "h-3 w-3" },
+    xl: { box: "h-24 w-24", icon: "h-11 w-11", dot: "h-5 w-5 ring-4" },
+  }[size];
+  return (
+    <span className="relative inline-flex shrink-0" aria-hidden>
+      <span
+        className={`flex items-center justify-center rounded-full bg-gradient-to-br from-violet-100 via-violet-50 to-white text-violet-600 ring-1 ring-inset ring-violet-200 ${sizes.box}`}
+      >
+        <UserRound className={sizes.icon} strokeWidth={1.75} />
+      </span>
+      {online && (
+        <span className={`absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-2 ring-white ${sizes.dot}`} />
+      )}
     </span>
   );
 }
