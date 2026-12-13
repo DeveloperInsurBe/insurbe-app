@@ -8,6 +8,7 @@ export const DAK_STATUS_TONE: Record<DakStatus, { badge: string; dot: string }> 
   "In Review": { badge: "bg-violet-50 text-violet-700 border-violet-200", dot: "bg-violet-500" },
   "Information Required": { badge: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
   "Customer Responded": { badge: "bg-sky-50 text-sky-700 border-sky-200", dot: "bg-sky-500" },
+  "In Transition": { badge: "bg-indigo-50 text-indigo-700 border-indigo-200", dot: "bg-indigo-500" },
   Approved: { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
   Active: { badge: "bg-green-50 text-green-700 border-green-200", dot: "bg-green-500" },
   "Not Eligible": { badge: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" },

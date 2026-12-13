@@ -15,6 +15,7 @@ export const STATUS_META: Record<DakStatus, { label: string; badge: string; dot:
   "In Review": { label: "In Review", badge: "bg-violet-50 text-violet-700 ring-violet-600/15", dot: "bg-violet-500", color: "#8b5cf6" },
   "Information Required": { label: "Info Required", badge: "bg-amber-50 text-amber-700 ring-amber-600/20", dot: "bg-amber-500", color: "#f59e0b" },
   "Customer Responded": { label: "Responded", badge: "bg-sky-50 text-sky-700 ring-sky-600/15", dot: "bg-sky-500", color: "#0ea5e9" },
+  "In Transition": { label: "In Transition", badge: "bg-indigo-50 text-indigo-700 ring-indigo-600/15", dot: "bg-indigo-500", color: "#6366f1" },
   Approved: { label: "Approved", badge: "bg-emerald-50 text-emerald-700 ring-emerald-600/15", dot: "bg-emerald-500", color: "#10b981" },
   Active: { label: "Active", badge: "bg-green-50 text-green-700 ring-green-600/15", dot: "bg-green-500", color: "#22c55e" },
   "Not Eligible": { label: "Not Eligible", badge: "bg-rose-50 text-rose-700 ring-rose-600/15", dot: "bg-rose-500", color: "#f43f5e" },
