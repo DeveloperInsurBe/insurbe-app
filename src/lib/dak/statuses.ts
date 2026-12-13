@@ -102,6 +102,16 @@ export const DAK_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** File types a reviewer may upload; the membership letter must be a PDF. */
 export const DAK_UPLOAD_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 
+/**
+ * Reviewers may delete a document (soft delete, an admin can restore it) while
+ * the application is open. The InsurBe generated Application.pdf is the
+ * application record and stays.
+ */
+export const canDeleteDakDocument = (document: { source: string }, locked: boolean) =>
+  !locked && document.source !== "insurbe";
+
+export const DAK_DELETE_REASONS = ["Wrong file", "Duplicate", "Customer asked to remove it", "Other"] as const;
+
 /** An open request is "due soon" this many days before its due date. */
 export const DAK_DUE_SOON_DAYS = 3;
 
