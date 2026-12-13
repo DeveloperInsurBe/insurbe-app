@@ -10,7 +10,8 @@ import PlanDocumentDownloads from "./PlanDocumentDownloads";
 import { usePremiumStore } from "@/app/stores/premiumStore";
 import { useJourneyStore } from "@/app/stores/journeyStore";
 import { useDocumentStore } from "@/app/stores/documentStore";
-import { fetchHmrJourneyPremium, isHmrJourneyCard } from "./hmrJourneyQuote";
+import { fetchHmrJourneyPremium, hmrJourneyPrefill, hmrJourneySlug, isHmrJourneyCard } from "./hmrJourneyQuote";
+import { saveHmrJourneyPrefill } from "@/app/products/incomingvisaseakers/journeyPrefill";
 
 // ✅ Health Answer Types
 interface HealthAnswer {
@@ -497,6 +498,24 @@ export default function ComparePlans() {
   const setSelectedPlan = useJourneyStore((s) => s.setSelectedPlan);
 
   const handleChoosePlan = (plan: (typeof plans)[0]) => {
+    // HanseMerkur: continue on the HanseMerkur page.
+    if (isHmrJourneyCard(plan.id)) {
+      const slug = hmrJourneySlug(plan.id);
+      // A live price means HMR_API_ENABLED is on: the price form there is
+      // filled with the journey answers. Without it the product page with
+      // HanseMerkur's own booking link is used, as before.
+      const livePrice = Number.isFinite(Number(plan.price));
+      const { selectedCountry } = useJourneyStore.getState();
+      const prefill = hmrJourneyPrefill(plan.id, { dob, selectedCountry, employmentStatus });
+      if (livePrice && prefill) {
+        saveHmrJourneyPrefill(prefill);
+        router.push("/products/incomingvisaseakers?from=journey#get-your-price");
+      } else {
+        router.push(`/products/incomingvisaseakers/apply/${slug}`);
+      }
+      return;
+    }
+
     if (plan.id === "tk") {
       router.push("/tk-application?provider=tk");
       return;

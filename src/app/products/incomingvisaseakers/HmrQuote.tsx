@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { HMR_CHOOSE_EVENT } from "./IncomingProducts";
+import { takeHmrJourneyPrefill } from "./journeyPrefill";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BadgeCheck,
   CalendarDays,
@@ -103,6 +105,8 @@ export default function HmrQuote({
   const birthDateRef = useRef<HTMLInputElement>(null);
   // Product picked with "Apply now" further down the page.
   const [preferred, setPreferred] = useState<NonNullable<Product["slug"]> | null>(null);
+  // Came from the insurance journey (Compare Plans): its answers filled the form.
+  const [fromJourney, setFromJourney] = useState<{ birthYear: number | null } | null>(null);
 
   const set = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -116,6 +120,32 @@ export default function HmrQuote({
     };
     window.addEventListener(HMR_CHOOSE_EVENT, onChoose);
     return () => window.removeEventListener(HMR_CHOOSE_EVENT, onChoose);
+  }, []);
+
+  // Hand-over from the insurance journey. The journey only knows the birth
+  // year, so the full date of birth stays empty for the customer to enter.
+  useEffect(() => {
+    const prefill = takeHmrJourneyPrefill();
+    if (!prefill) return;
+    const country = countries.some((item) => item.code === prefill.countryOfResidence) ? prefill.countryOfResidence : null;
+    const reason = reasons.some((item) => item.value === prefill.reason) ? prefill.reason : null;
+    setForm((current) => ({
+      ...current,
+      countryOfResidence: country ?? current.countryOfResidence,
+      reason: reason ?? REASON_FOR[prefill.slug],
+      arrivalDate: prefill.startDate,
+      startDate: prefill.startDate,
+      endDate: prefill.endDate,
+    }));
+    setPreferred(prefill.slug);
+    setFromJourney({ birthYear: prefill.birthYear });
+    const timer = window.setTimeout(() => {
+      document.getElementById("get-your-price")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      birthDateRef.current?.focus({ preventScroll: true });
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // Runs once on arrival; countries and reasons come from the server and do not change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submit = async (event: React.FormEvent) => {
@@ -183,6 +213,19 @@ export default function HmrQuote({
           onSubmit={submit}
           className="mx-auto mt-8 max-w-5xl rounded-3xl border border-white bg-white/90 p-5 shadow-[0_20px_60px_-20px_rgba(130,10,209,0.25)] ring-1 ring-[#efe3fb] backdrop-blur sm:p-7"
         >
+          {fromJourney ? (
+            <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#e9d7ff] bg-[#faf6fe] px-4 py-3 text-sm text-gray-700 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                We filled in your answers from the questionnaire. Add your full date of birth and check the dates of your stay.
+              </p>
+              <Link
+                href="/calculator"
+                className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[#820ad1] hover:underline"
+              >
+                <ArrowLeft size={14} /> Back to compare plans
+              </Link>
+            </div>
+          ) : null}
           {preferred ? (
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-[#f5edfd] py-1 pl-3 pr-1 text-sm text-[#5b0894]">
               You picked <b>{PRODUCT_NAMES[preferred]}</b>
@@ -200,6 +243,9 @@ export default function HmrQuote({
             <label className="block">
               <span className={labelClass}>Date of birth</span>
               <input ref={birthDateRef} type="date" required max={today} value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} className={inputClass} />
+              {fromJourney?.birthYear && !form.birthDate ? (
+                <span className="mt-1 block text-xs text-[#820ad1]">You were born in {fromJourney.birthYear} – please add the day and month.</span>
+              ) : null}
             </label>
             <label className="block">
               <span className={labelClass}>You live in</span>
