@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertCircle, ArrowLeft, CalendarDays, FolderOpen, LayoutGrid, Lock, MessageSquare, UserRound } from "lucide-react";
+import { AlertCircle, ArrowLeft, CalendarDays, FolderOpen, LayoutGrid, Lock, MessageSquare, Send, UserRound } from "lucide-react";
 
 import { canDak, isDakFinal, type DakAction } from "@/lib/dak/statuses";
 import { api, BASE, fmtLongDate, type DakCaseDetail } from "../../../_lib/client";
@@ -27,6 +27,7 @@ function headerActions(application: DakCaseDetail): HeaderAction[] {
   if (can("not_eligible")) actions.push({ kind: "not_eligible", label: "Not Eligible", variant: "warning" });
   if (can("cancel")) actions.push({ kind: "cancel", label: "Cancel Application", variant: "danger" });
   if (can("start_review")) actions.push({ kind: "start_review", label: "Start Review", variant: "primary" });
+  if (can("transition")) actions.push({ kind: "transition", label: "In Transition", variant: "secondary" });
   if (can("approve")) {
     actions.push({
       kind: "approve",
@@ -156,6 +157,13 @@ export default function DakApplicationPage({ params }: { params: Promise<{ id: s
           <button type="button" onClick={() => setTab("requests")} className="text-sm font-semibold underline">
             View response
           </button>
+        </div>
+      )}
+
+      {status === "In Transition" && (
+        <div className="mt-6 flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3.5 text-sm font-medium text-indigo-800">
+          <Send className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="flex-1">In transition — the review is done and the application is being processed further.</span>
         </div>
       )}
 

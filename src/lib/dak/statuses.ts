@@ -3,7 +3,9 @@
  * so keep this file free of server-only imports.
  *
  * Submitted -> In Review -> (Information Required <-> Customer Responded)
- *   -> Approved -> Active. Cancelled / Not Eligible end the case.
+ *   -> [In Transition] -> Approved -> Active. Cancelled / Not Eligible end the case.
+ * In Transition: the reviewer has checked the case and it is now being
+ * processed further at DAK; the customer has nothing to do.
  * Active, Cancelled and Not Eligible are final: nothing can change afterwards.
  */
 
@@ -12,6 +14,7 @@ export const DAK_STATUSES = [
   "In Review",
   "Information Required",
   "Customer Responded",
+  "In Transition",
   "Approved",
   "Active",
   "Not Eligible",
@@ -27,24 +30,32 @@ export const isDakStatus = (value: unknown): value is DakStatus =>
 
 export const isDakFinal = (status: DakStatus) => DAK_FINAL_STATUSES.includes(status);
 
-export type DakAction = "start_review" | "request_info" | "approve" | "allocate" | "not_eligible" | "cancel";
+export type DakAction =
+  | "start_review"
+  | "request_info"
+  | "transition"
+  | "approve"
+  | "allocate"
+  | "not_eligible"
+  | "cancel";
 
 export const DAK_ACTIONS: Record<DakAction, { from: DakStatus[]; to: DakStatus; event: string }> = {
   start_review: { from: ["Submitted"], to: "In Review", event: "Review started" },
   request_info: {
-    from: ["In Review", "Information Required", "Customer Responded"],
+    from: ["In Review", "Information Required", "Customer Responded", "In Transition"],
     to: "Information Required",
     event: "Information requested",
   },
-  approve: { from: ["In Review", "Customer Responded"], to: "Approved", event: "Application approved" },
+  transition: { from: ["In Review", "Customer Responded"], to: "In Transition", event: "Moved to In Transition" },
+  approve: { from: ["In Review", "Customer Responded", "In Transition"], to: "Approved", event: "Application approved" },
   allocate: { from: ["Approved"], to: "Active", event: "Insurance allocation confirmed" },
   not_eligible: {
-    from: ["In Review", "Information Required", "Customer Responded", "Approved"],
+    from: ["In Review", "Information Required", "Customer Responded", "In Transition", "Approved"],
     to: "Not Eligible",
     event: "Marked not eligible",
   },
   cancel: {
-    from: ["Submitted", "In Review", "Information Required", "Customer Responded", "Approved"],
+    from: ["Submitted", "In Review", "Information Required", "Customer Responded", "In Transition", "Approved"],
     to: "Cancelled",
     event: "Application cancelled",
   },
@@ -126,6 +137,12 @@ export const DAK_CUSTOMER_STATUS: Record<
     nextStep: "Thank you for your reply. DAK is checking it. No action is needed right now.",
     timeline: "You sent the requested information",
     progress: 65,
+  },
+  "In Transition": {
+    label: "DAK is processing your application",
+    nextStep: "DAK has checked your application and is now processing it. No action is needed right now.",
+    timeline: "DAK is processing your application",
+    progress: 75,
   },
   Approved: {
     label: "Approved – your membership is being set up",

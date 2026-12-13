@@ -70,6 +70,7 @@ const DAK_STATUS_TONE: Record<string, string> = {
   "In Review": "bg-violet-50 text-violet-700",
   "Information Required": "bg-amber-50 text-amber-700",
   "Customer Responded": "bg-sky-50 text-sky-700",
+  "In Transition": "bg-indigo-50 text-indigo-700",
   Approved: "bg-emerald-50 text-emerald-700",
   Active: "bg-green-50 text-green-700",
   "Not Eligible": "bg-red-50 text-red-700",
