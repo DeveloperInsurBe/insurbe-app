@@ -7,7 +7,7 @@ import { findDakCaseForAction } from "@/lib/dak/detail";
 import { sendDakClosedEmail } from "@/lib/dak/emails";
 
 // Request information and allocation have their own routes (they carry more data).
-const ACTIONS = ["start_review", "approve", "cancel", "not_eligible"] as const;
+const ACTIONS = ["start_review", "transition", "approve", "cancel", "not_eligible"] as const;
 type Action = (typeof ACTIONS)[number];
 
 const MAX_TEXT = 4000;

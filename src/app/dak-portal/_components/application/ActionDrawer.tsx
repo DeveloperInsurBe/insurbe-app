@@ -8,11 +8,12 @@ import { DAK_CATEGORIES, DAK_MAX_UPLOAD_BYTES, DAK_REQUEST_CATEGORIES, DAK_REQUE
 import { api, fmtDateTime, fmtLongDate, fmtSize, todayInput, uploadToApplication, type DakCaseDetail } from "../../_lib/client";
 import { Button, FormField, InfoRows, inputClass, SlideOver } from "../ui";
 
-export type DrawerKind = "start_review" | "request_info" | "approve" | "allocate" | "cancel" | "not_eligible";
+export type DrawerKind = "start_review" | "request_info" | "transition" | "approve" | "allocate" | "cancel" | "not_eligible";
 
 const TITLES: Record<DrawerKind, string> = {
   start_review: "Start Review",
   request_info: "Request Information",
+  transition: "Move to In Transition",
   approve: "Approve Application",
   allocate: "Insurance Allocation",
   cancel: "Cancel Application",
@@ -22,6 +23,7 @@ const TITLES: Record<DrawerKind, string> = {
 const SUBMIT_LABELS: Record<DrawerKind, string> = {
   start_review: "Start Review",
   request_info: "Send Request",
+  transition: "Move to In Transition",
   approve: "Confirm Approval",
   allocate: "Confirm Allocation",
   cancel: "Cancel Application",
@@ -173,6 +175,7 @@ export default function ActionDrawer({
         {
           start_review: "Review started",
           request_info: "Request sent to the customer",
+          transition: "Application moved to In Transition",
           approve: "Application approved",
           allocate: "Insurance allocated — application is now Active",
           cancel: "Application cancelled",
@@ -286,6 +289,29 @@ export default function ActionDrawer({
                 <Select id="dak-request-priority" value={priority} onChange={setPriority} options={DAK_REQUEST_PRIORITIES} />
               </FormField>
             </div>
+          </>
+        )}
+
+        {kind === "transition" && (
+          <>
+            <Notice>
+              This moves the application from <b>{application.status}</b> to <b>In Transition</b> and records your action in
+              the audit log. The customer sees that DAK is processing the application. No email is sent.
+            </Notice>
+            <FormField id="dak-transition-note" label="Internal note (optional)">
+              <textarea
+                id="dak-transition-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="e.g. Sent to the membership team…"
+                rows={4}
+                maxLength={4000}
+                className={`${inputClass} py-3`}
+              />
+            </FormField>
+            <p className="text-sm text-slate-500">
+              From In Transition you can still approve, request information, mark not eligible or cancel.
+            </p>
           </>
         )}
 

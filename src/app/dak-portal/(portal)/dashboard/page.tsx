@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Inbox,
   MessageSquare,
+  Send,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ const STATS: { status: DakStatus; label: string; icon: LucideIcon; tint: string 
   { status: "In Review", label: "In Review", icon: Clock3, tint: "bg-violet-50 text-violet-600 ring-violet-100" },
   { status: "Information Required", label: "Info Required", icon: AlertCircle, tint: "bg-amber-50 text-amber-600 ring-amber-100" },
   { status: "Customer Responded", label: "Customer Responded", icon: MessageSquare, tint: "bg-sky-50 text-sky-600 ring-sky-100" },
+  { status: "In Transition", label: "In Transition", icon: Send, tint: "bg-indigo-50 text-indigo-600 ring-indigo-100" },
   { status: "Approved", label: "Pending Allocation", icon: CircleCheck, tint: "bg-emerald-50 text-emerald-600 ring-emerald-100" },
 ];
 
@@ -136,7 +138,7 @@ export default function DakDashboardPage() {
       </FadeIn>
 
       {/* KPIs */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
         {STATS.map((stat, index) => {
           const Icon = stat.icon;
           return (
