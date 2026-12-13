@@ -9,16 +9,21 @@
  * card then keeps its "€..." placeholder, exactly as before.
  */
 
+import type { HmrJourneyPrefill, HmrJourneySlug } from "@/app/products/incomingvisaseakers/journeyPrefill";
+
 const START_IN_DAYS = 7;
 const MONTHS = 12;
 
 /** Journey card id -> HanseMerkur product (slug from /api/hmr/quotes). */
-const CARD_SLUG: Record<string, "young-travel" | "foreign-guests"> = {
+const CARD_SLUG: Record<string, HmrJourneySlug> = {
   "hansemerkur-young-travel": "young-travel",
   "hansemerkur-incoming": "foreign-guests",
 };
 
 export const isHmrJourneyCard = (id: string) => id in CARD_SLUG;
+
+/** HanseMerkur product slug of a journey card, e.g. "young-travel". */
+export const hmrJourneySlug = (id: string): HmrJourneySlug | null => CARD_SLUG[id] ?? null;
 
 type QuoteProduct = {
   premium: number;
@@ -87,6 +92,36 @@ function countryCode(name: string | null | undefined): string | null {
   return null;
 }
 
+/** The standard case: cover starts in 7 days and lasts 12 months. */
+function journeyDates() {
+  const start = new Date();
+  start.setDate(start.getDate() + START_IN_DAYS);
+  const end = new Date(start);
+  end.setMonth(end.getMonth() + MONTHS);
+  end.setDate(end.getDate() - 1);
+  return { startDate: isoDate(start), endDate: isoDate(end) };
+}
+
+/**
+ * What the HanseMerkur price form gets from the journey when the customer
+ * picks the HMR card: the same details the card price was calculated with.
+ */
+export function hmrJourneyPrefill(
+  cardId: string,
+  journey: { dob?: string | null; selectedCountry?: string | null; employmentStatus?: string | null },
+): Omit<HmrJourneyPrefill, "savedAt"> | null {
+  const slug = CARD_SLUG[cardId];
+  if (!slug) return null;
+  const year = Number.parseInt(journey.dob ?? "", 10);
+  return {
+    slug,
+    countryOfResidence: countryCode(journey.selectedCountry),
+    reason: reasonFor(journey.employmentStatus),
+    ...journeyDates(),
+    birthYear: Number.isFinite(year) ? year : null,
+  };
+}
+
 /**
  * Approximate monthly HanseMerkur premium for a journey card, or null when
  * there is no price (API off, missing details, no offer, network error).
@@ -100,11 +135,7 @@ export async function fetchHmrJourneyPremium(
   const year = Number.parseInt(journey.dob ?? "", 10);
   if (!slug || !country || !Number.isFinite(year)) return null;
 
-  const start = new Date();
-  start.setDate(start.getDate() + START_IN_DAYS);
-  const end = new Date(start);
-  end.setMonth(end.getMonth() + MONTHS);
-  end.setDate(end.getDate() - 1);
+  const { startDate, endDate } = journeyDates();
 
   try {
     const response = await fetch("/api/hmr/quotes", {
@@ -113,9 +144,9 @@ export async function fetchHmrJourneyPremium(
       body: JSON.stringify({
         // The journey only asks for the birth year (same as the Hallesche quote).
         birthDate: `${year}-01-01`,
-        arrivalDate: isoDate(start),
-        startDate: isoDate(start),
-        endDate: isoDate(end),
+        arrivalDate: startDate,
+        startDate,
+        endDate,
         countryOfResidence: country,
         reason: reasonFor(journey.employmentStatus),
       }),
