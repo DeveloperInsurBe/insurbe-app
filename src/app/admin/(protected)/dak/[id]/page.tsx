@@ -8,6 +8,7 @@ import { isDakFinal } from "@/lib/dak/statuses";
 import { prisma } from "@/lib/prisma";
 import { euro, initials } from "../../adminUi";
 import { DakStatusBadge, formatDate } from "../shared";
+import RestoreDocumentButton from "./RestoreDocumentButton";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ const fileSize = (bytes: number) =>
 
 export default async function AdminDakApplicationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const application = await loadDakCaseDetail(decodeURIComponent(id));
+  const application = await loadDakCaseDetail(decodeURIComponent(id), { includeDeleted: true });
   if (!application) notFound();
 
   // Commission row of the partner/agent who referred this customer.
@@ -150,22 +151,43 @@ export default async function AdminDakApplicationPage({ params }: { params: Prom
             />
           </Card>
 
-          <Card title={`Documents (${application.documents.length})`}>
+          <Card
+            title={`Documents (${application.documents.filter((document) => !document.deletedAt).length}${
+              application.documents.some((document) => document.deletedAt)
+                ? ` · ${application.documents.filter((document) => document.deletedAt).length} deleted`
+                : ""
+            })`}
+          >
             {application.documents.length === 0 ? (
               <p className="text-sm text-gray-500">No documents stored. Older applications only have them in the team email.</p>
             ) : (
               <ul className="space-y-2">
                 {application.documents.map((document) => (
-                  <li key={document.id} className="flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2.5">
-                    <FileText className="h-4 w-4 shrink-0 text-[#820ad1]" />
+                  <li
+                    key={document.id}
+                    className={`flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5 ${
+                      document.deletedAt ? "border-red-100 bg-red-50/40" : "border-gray-100"
+                    }`}
+                  >
+                    <FileText className={`h-4 w-4 shrink-0 ${document.deletedAt ? "text-gray-400" : "text-[#820ad1]"}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-gray-900" title={document.name}>
+                      <p
+                        className={`truncate text-sm font-semibold ${document.deletedAt ? "text-gray-500 line-through" : "text-gray-900"}`}
+                        title={document.name}
+                      >
                         {document.name}
                       </p>
                       <p className="text-[11px] text-gray-500">
                         {SOURCE_LABEL[document.source]} · {fileSize(document.size)} · {REVIEW_LABEL[document.reviewStatus]}
                       </p>
+                      {document.deletedAt && (
+                        <p className="mt-0.5 text-[11px] font-medium text-red-700">
+                          Deleted by {document.deletedBy || "DAK reviewer"} on {formatDate(document.deletedAt)}
+                          {document.deleteReason ? ` — ${document.deleteReason}` : ""}
+                        </p>
+                      )}
                     </div>
+                    {document.deletedAt && <RestoreDocumentButton docId={document.id} name={document.name} />}
                     <a
                       href={`/api/admin/dak/documents/${document.id}`}
                       target="_blank"

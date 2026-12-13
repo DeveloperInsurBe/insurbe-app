@@ -12,6 +12,7 @@ export async function GET() {
 
   try {
     const documents = await prisma.dakDocument.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
       include: { case: { select: { caseNumber: true, status: true, insuranceApplication: { select: { payload: true } } } } },
       take: 2000,

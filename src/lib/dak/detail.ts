@@ -17,6 +17,9 @@ export function serializeDocument(document: {
   reviewedBy: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  deleteReason?: string | null;
 }) {
   return {
     id: document.id,
@@ -28,20 +31,25 @@ export function serializeDocument(document: {
     reviewedBy: document.reviewedBy,
     reviewedAt: iso(document.reviewedAt),
     uploadedAt: document.createdAt.toISOString(),
+    /** Only set for admins (the portal never loads deleted documents). */
+    deletedAt: iso(document.deletedAt ?? null),
+    deletedBy: document.deletedBy ?? null,
+    deleteReason: document.deleteReason ?? null,
   };
 }
 
 export type DakDocumentDto = ReturnType<typeof serializeDocument>;
 
 /** Everything the application detail page shows, by case number (IB-DAK-040). */
-export async function loadDakCaseDetail(caseNumber: string) {
+export async function loadDakCaseDetail(caseNumber: string, { includeDeleted = false } = {}) {
   const item = await prisma.dakCase.findUnique({
     where: { caseNumber },
     include: {
       insuranceApplication: { select: { payload: true } },
       events: { orderBy: { createdAt: "asc" } },
       requests: { orderBy: { createdAt: "desc" } },
-      documents: { orderBy: { createdAt: "asc" } },
+      // Deleted documents are only shown to admins.
+      documents: { where: includeDeleted ? undefined : { deletedAt: null }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!item) return null;

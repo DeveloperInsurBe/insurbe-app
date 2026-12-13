@@ -4,7 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Bot, CalendarDays, CircleCheck, Download, Eye, FileText, FlaskConical, MessageSquare, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 
-import { DAK_MAX_UPLOAD_BYTES, DAK_UPLOAD_TYPES } from "@/lib/dak/statuses";
+import { canDeleteDakDocument, DAK_MAX_UPLOAD_BYTES, DAK_UPLOAD_TYPES } from "@/lib/dak/statuses";
 import {
   api,
   documentHref,
@@ -17,6 +17,7 @@ import {
   type DakDocumentDto,
 } from "../../_lib/client";
 import { Button, EmptyState, Panel } from "../ui";
+import { DeleteDocumentButton, DeleteDocumentDrawer } from "./DeleteDocument";
 
 /* -------------------------------------------------------------------------- */
 /*                                   SHARED                                   */
@@ -269,6 +270,7 @@ export function DocumentsTab({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<DakDocumentDto | null>(null);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -355,12 +357,25 @@ export function DocumentsTab({
                     </Button>
                   )}
                   <DocumentLinks document={document} />
+                  {canDeleteDakDocument(document, locked) && (
+                    <DeleteDocumentButton document={document} onClick={() => setDeleting(document)} />
+                  )}
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
+
+      <DeleteDocumentDrawer
+        document={deleting}
+        subtitle={`${application.applicant.name} · ${application.id}`}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          onChanged();
+        }}
+      />
     </div>
   );
 }

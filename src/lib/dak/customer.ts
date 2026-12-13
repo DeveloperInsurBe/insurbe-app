@@ -38,7 +38,7 @@ export async function getCustomerDakApplications(email: string) {
         orderBy: { createdAt: "asc" },
         select: { id: true, relatedField: true, message: true, dueDate: true, createdAt: true },
       },
-      documents: { where: { source: "dak_letter" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
+      documents: { where: { source: "dak_letter", deletedAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
     },
   });
 
@@ -104,10 +104,11 @@ export async function findCustomerDakLetter(email: string, documentId: string) {
       storagePath: true,
       name: true,
       source: true,
+      deletedAt: true,
       case: { select: { status: true, insuranceApplicationId: true } },
     },
   });
-  if (!document || document.source !== "dak_letter" || document.case.status !== "Active") return null;
+  if (!document || document.deletedAt || document.source !== "dak_letter" || document.case.status !== "Active") return null;
 
   const ids = await applicationIdsForEmail(email);
   return ids.includes(document.case.insuranceApplicationId) ? document : null;

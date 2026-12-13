@@ -6,8 +6,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { FileSearch, FileText, LayoutGrid, Rows3 } from "lucide-react";
 import { toast } from "sonner";
 
+import { canDeleteDakDocument } from "@/lib/dak/statuses";
 import { api, applicationHref, fileKind, fmtDate, fmtSize, type DakDocumentDto } from "../../_lib/client";
 import { DocumentLinks, ReviewPill } from "../../_components/application/Tabs";
+import { DeleteDocumentButton, DeleteDocumentDrawer } from "../../_components/application/DeleteDocument";
 import {
   Button,
   EmptyState,
@@ -64,6 +66,7 @@ export default function DakDocumentsPage() {
   const [review, setReview] = useState<ReviewFilter>("all");
   const [view, setView] = useState<View>("list");
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<PortalDocument | null>(null);
   const [page, setPage] = useState(1);
 
   const load = useCallback(() => {
@@ -120,6 +123,11 @@ export default function DakDocumentsPage() {
       <Button onClick={() => markReviewed(document)} loading={reviewing === document.id} className="h-8 px-3 text-xs">
         Mark reviewed
       </Button>
+    );
+
+  const deleteAction = (document: PortalDocument) =>
+    canDeleteDakDocument(document, document.locked) && (
+      <DeleteDocumentButton document={document} onClick={() => setDeleting(document)} />
     );
 
   const empty = <EmptyState icon={<FileSearch className="h-6 w-6" />} title="No documents found" text="Try another search or filter." />;
@@ -239,6 +247,7 @@ export default function DakDocumentsPage() {
                               <div className="flex items-center justify-end gap-2">
                                 {reviewAction(document)}
                                 <DocumentLinks document={document} />
+                                {deleteAction(document)}
                               </div>
                             </td>
                           </motion.tr>
@@ -291,6 +300,7 @@ export default function DakDocumentsPage() {
                         <div className="flex shrink-0 items-center gap-1.5">
                           {reviewAction(document)}
                           <DocumentLinks document={document} />
+                          {deleteAction(document)}
                         </div>
                       </div>
                     </motion.li>
@@ -303,6 +313,16 @@ export default function DakDocumentsPage() {
           <Pagination page={currentPage} pageSize={PAGE_SIZE} total={rows.length} onChange={changePage} />
         </>
       )}
+
+      <DeleteDocumentDrawer
+        document={deleting}
+        subtitle={deleting ? `${deleting.applicant} · ${deleting.applicationId}` : undefined}
+        onClose={() => setDeleting(null)}
+        onDeleted={(id) => {
+          setDeleting(null);
+          setDocuments((items) => items?.filter((item) => item.id !== id) ?? items);
+        }}
+      />
     </>
   );
 }
