@@ -38,7 +38,7 @@ export async function GET() {
         include: { case: { select: { caseNumber: true, ...payloadSelect } } },
       }),
       // Documents of final cases can no longer be reviewed.
-      prisma.dakDocument.count({ where: { reviewStatus: "pending", case: { status: { notIn: DAK_FINAL_STATUSES } } } }),
+      prisma.dakDocument.count({ where: { reviewStatus: "pending", deletedAt: null, case: { status: { notIn: DAK_FINAL_STATUSES } } } }),
       // Partner bulk uploads: counts only. Drafts carry no personal data into this portal
       // until the customer submits (then they are normal cases above).
       dakBulkUploadEnabled() ? prisma.dakDraft.groupBy({ by: ["status"], _count: { _all: true } }) : Promise.resolve([]),
