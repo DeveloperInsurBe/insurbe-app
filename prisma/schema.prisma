@@ -292,6 +292,28 @@ model DakSupportTicket {
   @@index([reviewerId, createdAt])
 }
 
+/// Feedback a DAK reviewer sent with the portal's Feedback button.
+model DakFeedback {
+  id            String   @id @default(uuid())
+  reviewerId    String
+  reviewerEmail String
+  /// "issue" | "improvement" | "idea" | "question"
+  type          String
+  /// "page" = about the page the reviewer was on, "portal" = the whole portal
+  scope         String
+  /// Portal page the feedback was sent from, e.g. /dak-portal/applications/IB-DAK-002
+  pagePath      String?
+  pageLabel     String?
+  message       String
+  /// "new" | "in_progress" | "done"
+  status        String   @default("new")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reviewerId, createdAt])
+}
+
 /// DAK bulk upload: one partner upload (spreadsheet) of DAK drafts.
 model DakImportBatch {
   id             String         @id @default(cuid())

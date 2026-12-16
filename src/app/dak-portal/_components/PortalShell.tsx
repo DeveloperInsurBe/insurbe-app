@@ -27,6 +27,7 @@ import {
 
 import { api, applicationHref, BASE, browserSessionEnded, fmtAgo } from "../_lib/client";
 import CommandPalette from "./CommandPalette";
+import FeedbackButton from "./FeedbackButton";
 import { Avatar, ProfileAvatar } from "./ui";
 
 const COLLAPSE_KEY = "dak-portal-sidebar-collapsed";
@@ -69,6 +70,14 @@ const ALL_NAV = [...MAIN_NAV, ...SUPPORT_NAV];
 /** Applications badge = applications waiting for the reviewer. */
 const withBadges = (items: NavItem[], needsAction: number) =>
   items.map((item) => (item.href === `${BASE}/applications` && needsAction ? { ...item, badge: needsAction } : item));
+
+const safeDecode = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
 
 const signOutOfPortal = () => signOut({ callbackUrl: `${BASE}/login` });
 
@@ -630,6 +639,10 @@ export default function PortalShell({ children, reviewer }: { children: ReactNod
   }, []);
 
   const current = ALL_NAV.find((item) => pathname.startsWith(item.href));
+  const applicationMatch = pathname.match(/^\/dak-portal\/applications\/([^/]+)/);
+  const feedbackPageLabel = applicationMatch
+    ? `Application ${safeDecode(applicationMatch[1])}`
+    : (current?.label ?? "Dashboard");
 
   return (
     <div className="min-h-screen bg-[#f6f6fa] text-slate-900">
@@ -692,6 +705,7 @@ export default function PortalShell({ children, reviewer }: { children: ReactNod
 
       <MobileNav pathname={pathname} needsAction={summary?.needsAction ?? 0} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} nav={ALL_NAV} />
+      <FeedbackButton pagePath={pathname} pageLabel={feedbackPageLabel} />
     </div>
   );
 }

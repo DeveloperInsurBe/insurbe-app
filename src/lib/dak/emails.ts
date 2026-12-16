@@ -1,5 +1,7 @@
 import { Resend } from "resend";
 
+import { DAK_FEEDBACK_TYPE_LABEL, type DakFeedbackType } from "./feedback";
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const FROM = "InsurBe <noreply@insurbe.com>";
@@ -126,6 +128,33 @@ export function sendDakSupportTicketEmail(ticket: { reviewerName: string; review
       "New message from the DAK portal",
       `<p style="margin:0 0 12px"><b>${escapeHtml(ticket.reviewerName)}</b> (${escapeHtml(ticket.reviewerEmail)}) wrote:</p>
        <div style="background:#f5f3ff;border-radius:8px;padding:16px">${paragraphs(ticket.message)}</div>`,
+    ),
+  });
+}
+
+export function sendDakFeedbackEmail(feedback: {
+  reviewerName: string;
+  reviewerEmail: string;
+  type: DakFeedbackType;
+  pagePath: string | null;
+  pageLabel: string | null;
+  message: string;
+}) {
+  const typeLabel = DAK_FEEDBACK_TYPE_LABEL[feedback.type];
+  const where = feedback.pagePath
+    ? `${escapeHtml(feedback.pageLabel || "Page")} <span style="color:#6b7280">(${escapeHtml(feedback.pagePath)})</span>`
+    : "The whole portal";
+  return send({
+    from: FROM,
+    to: DAK_SUPPORT_EMAIL,
+    replyTo: feedback.reviewerEmail,
+    subject: `[DAK Portal Feedback] ${typeLabel}${feedback.pageLabel ? ` – ${feedback.pageLabel}` : ""}`,
+    html: layout(
+      `New feedback: ${typeLabel}`,
+      `<p style="margin:0 0 12px"><b>${escapeHtml(feedback.reviewerName)}</b> (${escapeHtml(feedback.reviewerEmail)}) sent feedback from the DAK portal.</p>
+       <p style="margin:0 0 12px"><b>About:</b> ${where}</p>
+       <div style="background:#f5f3ff;border-radius:8px;padding:16px">${paragraphs(feedback.message)}</div>
+       <p style="margin:12px 0 0;color:#6b7280;font-size:13px">All feedback: InsurBe admin → DAK Portal → Feedback.</p>`,
     ),
   });
 }

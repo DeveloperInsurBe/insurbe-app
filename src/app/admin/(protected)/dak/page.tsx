@@ -8,7 +8,7 @@ import { FilterGroup, initials } from "../adminUi";
 import CountUp from "../CountUp";
 import Pagination, { PAGE_SIZES, parsePage, parsePageSize } from "../Pagination";
 import { periodHref } from "../partners/publicInsurance";
-import { DAK_STATUS_TONE, DakHeader, DakStatusBadge, formatDate, openTicketCount } from "./shared";
+import { DAK_STATUS_TONE, DakHeader, DakStatusBadge, formatDate, dakTabBadges } from "./shared";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function AdminDakPage({ searchParams }: { searchParams: Pro
   await ensureDakCases();
   const now = new Date();
 
-  const [cases, activations, tickets] = await Promise.all([
+  const [cases, activations, tabBadges] = await Promise.all([
     prisma.dakCase.findMany({
       include: {
         ...listInclude,
@@ -42,7 +42,7 @@ export default async function AdminDakPage({ searchParams }: { searchParams: Pro
       where: { toStatus: "Active" },
       select: { createdAt: true, case: { select: { submittedAt: true } } },
     }),
-    openTicketCount(),
+    dakTabBadges(),
   ]);
 
   const all = cases.map((item) => ({
@@ -99,7 +99,7 @@ export default async function AdminDakPage({ searchParams }: { searchParams: Pro
         active="applications"
         title="DAK applications"
         subtitle="Live status of every DAK application. Read-only: DAK reviewers make all decisions in their portal."
-        badges={{ support: tickets }}
+        badges={tabBadges}
       />
 
       {/* SUMMARY */}

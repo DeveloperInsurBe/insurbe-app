@@ -1,12 +1,12 @@
 import { DAK_REVIEWER_DISABLED_ROLE, DAK_REVIEWER_ROLE, reviewerDisplayName } from "@/lib/dak/access";
 import { prisma } from "@/lib/prisma";
-import { DakHeader, openTicketCount } from "../shared";
+import { DakHeader, dakTabBadges } from "../shared";
 import ReviewersClient, { type ReviewerRow } from "./ReviewersClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDakReviewersPage() {
-  const [users, activity, tickets] = await Promise.all([
+  const [users, activity, tabBadges] = await Promise.all([
     prisma.user.findMany({
       where: { role: { in: [DAK_REVIEWER_ROLE, DAK_REVIEWER_DISABLED_ROLE] } },
       orderBy: { createdAt: "asc" },
@@ -18,7 +18,7 @@ export default async function AdminDakReviewersPage() {
       _count: { _all: true },
       _max: { createdAt: true },
     }),
-    openTicketCount(),
+    dakTabBadges(),
   ]);
 
   const byReviewer = new Map(activity.map((row) => [row.actorId, row]));
@@ -39,7 +39,7 @@ export default async function AdminDakReviewersPage() {
         active="reviewers"
         title="DAK reviewers"
         subtitle="Accounts DAK employees use to sign in to the DAK Provider Portal."
-        badges={{ support: tickets }}
+        badges={tabBadges}
       />
       <ReviewersClient reviewers={reviewers} />
     </div>
