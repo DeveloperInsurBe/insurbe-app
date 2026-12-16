@@ -2,7 +2,7 @@ import { reviewerDisplayName } from "@/lib/dak/access";
 import { prisma } from "@/lib/prisma";
 import { FilterGroup } from "../../adminUi";
 import { periodHref } from "../../partners/publicInsurance";
-import { DakHeader } from "../shared";
+import { DakHeader, newFeedbackCount } from "../shared";
 import SupportClient, { type TicketRow } from "./SupportClient";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,10 @@ export default async function AdminDakSupportPage({ searchParams }: { searchPara
   const { show: showParam } = await searchParams;
   const show = showParam === "resolved" || showParam === "all" ? showParam : "open";
 
-  const tickets = await prisma.dakSupportTicket.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+  const [tickets, feedback] = await Promise.all([
+    prisma.dakSupportTicket.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
+    newFeedbackCount(),
+  ]);
   const reviewers = await prisma.user.findMany({
     where: { id: { in: [...new Set(tickets.map((ticket) => ticket.reviewerId))] } },
     select: { id: true, firstName: true, lastName: true },
@@ -37,7 +40,7 @@ export default async function AdminDakSupportPage({ searchParams }: { searchPara
         active="support"
         title="DAK support messages"
         subtitle="Questions DAK reviewers sent from the portal's Help & Support page."
-        badges={{ support: open }}
+        badges={{ support: open, feedback }}
       />
 
       <div className="rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">

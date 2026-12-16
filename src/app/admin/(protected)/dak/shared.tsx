@@ -45,6 +45,7 @@ const TABS = [
   { key: "applications", label: "Applications", href: "/admin/dak" },
   { key: "reviewers", label: "Reviewers", href: "/admin/dak/reviewers" },
   { key: "support", label: "Support", href: "/admin/dak/support" },
+  { key: "feedback", label: "Feedback", href: "/admin/dak/feedback" },
 ] as const;
 
 /** Header + tabs shared by the DAK section pages. */
@@ -93,3 +94,12 @@ export function DakHeader({
 
 /** Open support tickets, shown as a badge on the Support tab. */
 export const openTicketCount = () => prisma.dakSupportTicket.count({ where: { status: "open" } });
+
+/** New (not yet looked at) feedback from the portal's Feedback button, shown on the Feedback tab. */
+export const newFeedbackCount = () => prisma.dakFeedback.count({ where: { status: "new" } });
+
+/** Badges for the DAK section tabs. */
+export async function dakTabBadges() {
+  const [support, feedback] = await Promise.all([openTicketCount(), newFeedbackCount()]);
+  return { support, feedback };
+}
