@@ -4,7 +4,8 @@ import { requireDakReviewer } from "@/lib/dak/access";
 import { DakTransitionError, transitionDakCase } from "@/lib/dak/cases";
 import { syncDakCommission } from "@/lib/dak/commission";
 import { findDakCaseForAction } from "@/lib/dak/detail";
-import { DakUploadError, readDakDocument, registerDakUpload } from "@/lib/dak/documents";
+import { buildDakCertificatePdf, dakCertificateData, dakCertificateFileName, dakEnglishCertificateEnabled } from "@/lib/dak/certificate";
+import { DakUploadError, readDakDocument, registerDakUpload, saveDakDocument } from "@/lib/dak/documents";
 import { sendDakActiveEmail } from "@/lib/dak/emails";
 import { DAK_CATEGORIES, DAK_MAX_UPLOAD_BYTES, canDak } from "@/lib/dak/statuses";
 
@@ -13,7 +14,8 @@ const field = (body: Record<string, unknown>, name: string, max = 100) => String
 /**
  * Confirms the insurance allocation and makes the case Active. The membership
  * letter is uploaded by the browser beforehand (see ../uploads) and passed as
- * letterPath.
+ * letterPath. With DAK_ENGLISH_CERTIFICATE=true, InsurBe's English membership
+ * confirmation is generated too; the customer gets both by email and on the dashboard.
  */
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const { reviewer, response } = await requireDakReviewer();
@@ -81,11 +83,31 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       console.error("DAK PORTAL COMMISSION SYNC FAILED:", item.caseNumber, error);
     }
 
+    // InsurBe's English confirmation, next to DAK's letter. A failure here must not undo the allocation.
+    let certificate: { filename: string; content: Buffer } | null = null;
+    if (dakEnglishCertificateEnabled()) {
+      try {
+        const content = Buffer.from(
+          await buildDakCertificatePdf(
+            dakCertificateData({ applicant: item.applicant, caseNumber: item.caseNumber, membershipNumber, startDate, contributionCategory }),
+          ),
+        );
+        const filename = dakCertificateFileName(item.applicant.lastName);
+        await saveDakDocument({ caseId: item.id, name: filename, mimeType: "application/pdf", content, source: "dak_letter", uploadedBy: "InsurBe" });
+        certificate = { filename, content };
+      } catch (error) {
+        console.error("DAK PORTAL ENGLISH CERTIFICATE FAILED:", item.caseNumber, error);
+      }
+    }
+
     let emailSent = false;
     if (item.customer.email) {
       try {
-        const attachment = letter ? { filename: letter.name, content: await readDakDocument(letter) } : undefined;
-        await sendDakActiveEmail(item.customer, { membershipNumber, kvnr: kvnr || null, startDate }, attachment);
+        const attachments = [
+          ...(letter ? [{ filename: letter.name, content: await readDakDocument(letter) }] : []),
+          ...(certificate ? [certificate] : []),
+        ];
+        await sendDakActiveEmail(item.customer, { membershipNumber, kvnr: kvnr || null, startDate }, attachments);
         emailSent = true;
       } catch (error) {
         console.error("DAK PORTAL ACTIVE EMAIL FAILED:", item.caseNumber, error);
