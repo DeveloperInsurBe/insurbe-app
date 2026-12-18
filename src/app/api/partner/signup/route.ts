@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { Resend } from "resend";
+import { SHOW_PARTNER_CATEGORIES } from "@/lib/partnerCategory";
 import { prisma } from "@/lib/prisma";
+import { INVALID_INVITE_MESSAGE, resolveTeamInvite } from "@/lib/team/invite";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -76,7 +78,11 @@ export async function POST(req: Request) {
       password,
       confirmPassword,
       partnerType,
+      category,
+      invite,
     } = body;
+    // Referral Partner unless they picked Institutional Partner ("agent" signs up via /api/agent/signup).
+    const partnerCategory = SHOW_PARTNER_CATEGORIES && category === "institutional" ? "institutional" : "referral";
     const normalizedEmail = String(email || "").trim().toLowerCase();
 
     // Validation
@@ -103,6 +109,12 @@ export async function POST(req: Request) {
       );
     }
 
+    // Invite link of a Sales Leader: the new partner joins that team.
+    const teamAdminId = await resolveTeamInvite(invite);
+    if (teamAdminId === null) {
+      return NextResponse.json({ message: INVALID_INVITE_MESSAGE }, { status: 400 });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Existing User Check
@@ -110,58 +122,17 @@ export async function POST(req: Request) {
       where: { email: normalizedEmail },
     });
 
+    // Never take over an existing account: signing up must not change another
+    // user's password or role (customers, agents, admins, ...).
     if (existingUser) {
-      // Already Partner
-      if (existingUser.role === "partner") {
-        return NextResponse.json(
-          { message: "Partner account already exists" },
-          { status: 409 },
-        );
-      }
-
-      // Upgrade existing user to partner
-      const updatedUser = await prisma.user.update({
-        where: {
-          email: normalizedEmail,
-        },
-        data: {
-          companyName,
-          title,
-          firstName,
-          lastName,
-          password: hashedPassword,
-
-          role: "partner",
-
-          partnerId: generatePartnerId(),
-        },
-      });
-
-      if (partnerType) {
-        await prisma.partnerProfile.upsert({
-          where: { userId: updatedUser.id },
-          update: { position: partnerType },
-          create: { userId: updatedUser.id, position: partnerType },
-        });
-      }
-
-      try {
-        await sendPartnerAcknowledgementEmail({
-          email: updatedUser.email,
-          firstName: updatedUser.firstName || "Partner",
-          companyName: updatedUser.companyName || "Your Company",
-          partnerId: updatedUser.partnerId || "",
-        });
-      } catch (mailError) {
-        console.error("PARTNER SIGNUP MAIL ERROR:", mailError);
-      }
-
       return NextResponse.json(
         {
-          message: "Partner account created successfully",
-          partnerId: updatedUser.partnerId,
+          message:
+            existingUser.role === "partner"
+              ? "Partner account already exists"
+              : "An account with this email already exists. Please use another email or contact support@insurbe.com.",
         },
-        { status: 200 },
+        { status: 409 },
       );
     }
 
@@ -176,6 +147,8 @@ export async function POST(req: Request) {
         password: hashedPassword,
 
         role: "partner",
+        partnerCategory,
+        teamAdminId: teamAdminId ?? null,
 
         partnerId: generatePartnerId(),
       },

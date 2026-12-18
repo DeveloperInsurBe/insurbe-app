@@ -3,29 +3,46 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
 model User {
-  id               String          @id @default(uuid())
-  email            String          @unique
-  password         String
-  resetToken       String?
-  resetTokenExpiry DateTime?
-  createdAt        DateTime        @default(now())
-  role             String?         @default("user")
-  partnerId        String?
-  partnerCode      String?         @unique
-  companyName      String?
-  title            String?
-  firstName        String?
-  lastName         String?
+  id                     String          @id @default(uuid())
+  email                  String          @unique
+  password               String
+  resetToken             String?
+  resetTokenExpiry       DateTime?
+  createdAt              DateTime        @default(now())
+  role                   String?         @default("user")
+  partnerId              String?
+  partnerCode            String?         @unique
+  companyName            String?
+  title                  String?
+  firstName              String?
+  lastName               String?
   /// Custom commission per application in whole EUR; null = role default
-  commissionRate   Int?
-  partnerProfile   PartnerProfile?
-  mawsitaRecords   MawsitaRecord[]
+  commissionRate         Int?
+  /// DAK portal: newest notification the reviewer has seen
+  dakNotificationsSeenAt DateTime?
+  /// DAK portal: which emails the reviewer wants (Account → Notifications).
+  dakEmailNewApplication Boolean         @default(true)
+  dakEmailCustomerReply  Boolean         @default(true)
+  dakEmailGermanAddress  Boolean         @default(true)
+  dakEmailRequestOverdue Boolean         @default(true)
+  /// Agents: the team admin who onboarded them (null = managed by the superadmin)
+  teamAdminId            String?
+  /// Team admins: highest commission per application (EUR) they may give their agents
+  commissionLimit        Int?
+  /// Team admins (Sales Leaders): code in their partner invite link
+  inviteCode             String?         @unique
+  /// Partners and agents: category picked at signup ("agent" | "referral" | "institutional")
+  partnerCategory        String?
+  partnerProfile         PartnerProfile?
+  mawsitaRecords         MawsitaRecord[]
+
+  @@index([teamAdminId])
 }
 
 model PartnerProfile {
@@ -98,15 +115,15 @@ model CommissionDefault {
 
 /// Audit log of commission rate changes made in the admin portal
 model CommissionRateChange {
-  id              String   @id @default(uuid())
-  role            String
+  id             String   @id @default(uuid())
+  role           String
   /// User id of the partner/agent; null when the role default changed
-  userId          String?
-  oldRate         Int?
-  newRate         Int?
-  pendingUpdated  Int      @default(0)
-  changedBy       String
-  createdAt       DateTime @default(now())
+  userId         String?
+  oldRate        Int?
+  newRate        Int?
+  pendingUpdated Int      @default(0)
+  changedBy      String
+  createdAt      DateTime @default(now())
 
   @@index([userId, createdAt])
   @@index([role, createdAt])
@@ -121,6 +138,7 @@ model InsuranceApplication {
   applicationNumber String?   @unique
   partnerId         String?
   source            String?
+  dakCase           DakCase?
 
   @@index([partnerId, provider, createdAt])
 }
@@ -144,9 +162,240 @@ model MawsitaRecord {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @default(now()) @updatedAt
   user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Agent (User.id) who brought this customer, for the team admin view
+  agentId          String?
 
   @@index([createdAt])
   @@index([status])
   @@index([email])
   @@index([userId])
+  @@index([agentId])
+}
+
+/// DAK provider portal: review state of one DAK application.
+model DakCase {
+  id                     String               @id @default(uuid())
+  insuranceApplicationId String               @unique
+  /// Same as InsuranceApplication.applicationNumber, e.g. IB-DAK-040
+  caseNumber             String               @unique
+  /// See src/lib/dak/statuses.ts
+  status                 String               @default("Submitted")
+  submittedAt            DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  /// Reason sent to the customer on cancel / not eligible
+  closedReason           String?
+  membershipNumber       String?
+  kvnr                   String?
+  svnr                   String?
+  /// YYYY-MM-DD
+  confirmedStartDate     String?
+  contributionCategory   String?
+  /// German address reminder (src/lib/dak/address.ts). YYYY-MM-DD from the
+  /// university letter, entered by the reviewer.
+  arrivalDate            String?
+  germanStreet           String?
+  germanPostalCode       String?
+  germanCity             String?
+  germanAddressAt        DateTime?
+  addressRemindersSent   Int                  @default(0)
+  addressReminderSentAt  DateTime?
+  insuranceApplication   InsuranceApplication @relation(fields: [insuranceApplicationId], references: [id], onDelete: Cascade)
+  events                 DakEvent[]
+  requests               DakInfoRequest[]
+  documents              DakDocument[]
+
+  @@index([status, submittedAt])
+}
+
+/// Immutable audit trail / status timeline of a DAK case.
+model DakEvent {
+  id         String   @id @default(uuid())
+  caseId     String
+  event      String
+  fromStatus String?
+  toStatus   String?
+  note       String?
+  /// "customer" | "reviewer" | "system"
+  actorType  String
+  actorName  String
+  actorId    String?
+  createdAt  DateTime @default(now())
+  case       DakCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+  @@index([createdAt])
+}
+
+/// Information a DAK reviewer requested from the customer.
+model DakInfoRequest {
+  id           String    @id @default(uuid())
+  caseId       String
+  category     String
+  relatedField String?
+  message      String
+  /// Never shown to the customer
+  internalNote String?
+  dueDate      DateTime?
+  priority     String    @default("Normal")
+  /// "open" | "responded"
+  status       String    @default("open")
+  response     String?
+  respondedAt  DateTime?
+  /// When reviewers were emailed that the due date passed (sent once)
+  overdueNotifiedAt DateTime?
+  createdById  String
+  createdAt    DateTime  @default(now())
+  case         DakCase   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+  @@index([status, dueDate])
+}
+
+/// File of a DAK case, stored in Supabase Storage.
+model DakDocument {
+  id           String    @id @default(uuid())
+  caseId       String
+  name         String
+  mimeType     String
+  size         Int
+  /// "customer" | "insurbe" | "dak"
+  source       String
+  bucket       String
+  storagePath  String
+  /// "pending" | "reviewed" | "auto"
+  reviewStatus String    @default("pending")
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  uploadedBy   String?
+  createdAt    DateTime  @default(now())
+  /// Soft delete by a DAK reviewer: hidden in the portal, the file is kept and
+  /// an admin can restore it.
+  deletedAt    DateTime?
+  deletedBy    String?
+  deleteReason String?
+  case         DakCase   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+  @@index([reviewStatus])
+}
+
+/// Message a DAK reviewer sent to InsurBe support from the portal.
+model DakSupportTicket {
+  id            String   @id @default(uuid())
+  reviewerId    String
+  reviewerEmail String
+  subject       String
+  message       String
+  status        String   @default("open")
+  createdAt     DateTime @default(now())
+
+  @@index([reviewerId, createdAt])
+}
+
+/// Feedback a DAK reviewer sent with the portal's Feedback button.
+model DakFeedback {
+  id            String   @id @default(uuid())
+  reviewerId    String
+  reviewerEmail String
+  /// "issue" | "improvement" | "idea" | "question"
+  type          String
+  /// "page" = about the page the reviewer was on, "portal" = the whole portal
+  scope         String
+  /// Portal page the feedback was sent from, e.g. /dak-portal/applications/IB-DAK-002
+  pagePath      String?
+  pageLabel     String?
+  message       String
+  /// "new" | "in_progress" | "done"
+  status        String   @default("new")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reviewerId, createdAt])
+}
+
+/// DAK bulk upload: one partner upload (spreadsheet) of DAK drafts.
+model DakImportBatch {
+  id             String         @id @default(cuid())
+  /// The partner who uploaded (User.id) and their referral code (User.partnerId)
+  partnerUserId  String
+  partnerRef     String
+  fileName       String
+  rowCount       Int
+  importedCount  Int            @default(0)
+  heldCount      Int            @default(0)
+  errorCount     Int            @default(0)
+  /// Exact consent text the partner confirmed, its version and when
+  consentText    String
+  consentVersion String
+  consentAt      DateTime
+  createdAt      DateTime       @default(now())
+  rows           DakImportRow[]
+
+  @@index([partnerUserId, createdAt])
+}
+
+/// One spreadsheet row of a DAK bulk upload and its outcome.
+model DakImportRow {
+  id        String         @id @default(cuid())
+  batchId   String
+  rowNumber Int
+  /// Allow-listed values only (never the raw file)
+  data      Json
+  /// "imported" | "already_imported" | "held" | "error"
+  status    String
+  /// Row problems shown to the partner (error) or InsurBe (held)
+  errors    Json?
+  draftId   String?
+  batch     DakImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, rowNumber])
+}
+
+/// A DAK application prepared by a partner. Lives here (not in
+/// InsuranceApplication) until the customer completes and submits it, so the
+/// DAK portal never sees it before then.
+model DakDraft {
+  id              String    @id @default(cuid())
+  /// Shown to partner and customer, e.g. DAK-D-2026-000123
+  reference       String    @unique
+  email           String
+  firstName       String
+  lastName        String
+  /// Partner-supplied values for the customer to review
+  prefill         Json
+  partnerUserId   String
+  partnerRef      String
+  source          String    @default("partner")
+  batchId         String
+  rowId           String
+  /// imported | sending | invitation_sent | email_failed | started | documents_pending | ready | submitting | submitted | expired | deleted
+  status          String    @default("imported")
+  /// The customer's account once they accepted the invitation
+  customerUserId  String?
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  inviteSentAt    DateTime?
+  inviteError     String?
+  acceptedAt      DateTime?
+  startedAt       DateTime?
+  submittedAt     DateTime?
+  /// The customer's saved answers ({ personal, selectPlan }), autosaved while they fill in
+  form            Json?
+  /// Uploaded documents by kind (passport, contract, photo): storage path, name, size, type
+  documents       Json?
+  /// Declarations the customer gave on submit: text, version and time of each
+  declarations    Json?
+  /// Last reason a submit was refused (e.g. DAK re-apply rules)
+  submitError     String?
+  /// InsuranceApplication created on submit
+  applicationId   String?   @unique
+  /// Personal data is deleted after this date if never submitted
+  purgeAfter      DateTime
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([partnerRef, createdAt])
+  @@index([email])
+  @@index([status, purgeAfter])
 }

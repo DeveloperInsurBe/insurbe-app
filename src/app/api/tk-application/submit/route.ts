@@ -7,6 +7,12 @@ import { prisma } from "@/lib/prisma";
 import { ensureApplicationUserAccount } from "@/lib/ensureApplicationUserAccount";
 import { resolveReferralAttribution } from "@/lib/referralAttribution";
 import {
+  decodeTkCertificate,
+  storeTkCertificate,
+  tkCertificateFileName,
+  tkProvisionalCertificateEnabled,
+} from "@/lib/tk/certificate";
+import {
   getTkEnvironment,
   getTkVermittler,
   submitTkMembership,
@@ -16,6 +22,7 @@ import {
 import { mapTkMessages } from "@/app/providers/tkApi/messages";
 import { buildTkApiPayload } from "@/app/providers/tkApi/payload";
 import { TK_FILE_RULES, validateTkApplication } from "@/app/providers/tkApi/rules";
+import { sendTkTeamEmail } from "@/app/providers/tkApi/teamEmail";
 import {
   CUSTOMER_GROUP_LABELS,
   EMPTY_TK_FORM,
@@ -27,7 +34,7 @@ import {
  * TK NEW MEMBERSHIP API SUBMISSION
  *
  * Used by /tk-application. Independent from the legacy /api/tk/submit flow.
- * TK is the only delivery channel - no application data is emailed.
+ * TK is the delivery channel; the applications team gets a copy by email.
  *
  * 1. validate form + documents
  * 2. production only: block duplicates (same email + date of birth, 30 days)
@@ -37,7 +44,8 @@ import {
  *      rejected (400)  -> row removed, errors returned to the form (422)
  *      not reached     -> FAILED, user may retry (503)
  *      no answer       -> stays PENDING (TK may have it), user must not retry (504)
- * 5. partner conversion, user account, acknowledgement email
+ * 5. team email copy (accepted / no answer), partner conversion, user account,
+ *    acknowledgement email
  */
 
 export const runtime = "nodejs";
@@ -335,12 +343,16 @@ export async function POST(req: Request) {
       ...(await Promise.all(files.extra.map((file) => toAttachment("DOKUMENT", file)))),
     ];
 
+    const certificateRequested = tkProvisionalCertificateEnabled();
+
     const tkPayload = buildTkApiPayload(data, {
       vermittler: getTkVermittler(),
       vorgangsId: applicationNumber,
+      provisionalCertificate: certificateRequested,
     });
 
     let antragId: string;
+    let certificateBase64: string | null = null;
 
     try {
       const result = await submitTkMembership(tkPayload, attachments);
@@ -359,6 +371,7 @@ export async function POST(req: Request) {
       }
 
       antragId = result.antragId;
+      certificateBase64 = result.certificateBase64;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown TK error";
       const outcomeUnknown = error instanceof TkApiError && error.outcomeUnknown;
@@ -368,6 +381,17 @@ export async function POST(req: Request) {
       if (outcomeUnknown) {
         // TK may have stored it: keep PENDING and stop the user from resubmitting.
         await saveResult("PENDING", { accepted: null, antragId: null, error: message, outcomeUnknown: true });
+
+        await sendTkTeamEmail({
+          data,
+          applicationNumber,
+          environment,
+          outcome: "unknown",
+          antragId: null,
+          error: message,
+          referral,
+          attachments,
+        });
 
         return errorResponse(
           504,
@@ -387,6 +411,47 @@ export async function POST(req: Request) {
     await saveResult("SUBMITTED", { accepted: true, antragId, error: null });
 
     console.info(`TK API ACCEPTED: ${applicationNumber} -> TK antragId ${antragId} (${environment})`);
+
+    /**
+     * PROVISIONAL CERTIFICATE (best effort - the application is already accepted)
+     * TK only delivers it in this response, so a failure goes to the team.
+     */
+    const certificate = decodeTkCertificate(certificateBase64);
+    const certificateFile = certificate
+      ? { filename: tkCertificateFileName(applicationNumber), content: certificate }
+      : null;
+    let certificateStored = false;
+    let certificateWarning: string | null = null;
+
+    if (certificate) {
+      try {
+        const stored = await storeTkCertificate(applicationNumber, certificate);
+        await saveResult("SUBMITTED", { accepted: true, antragId, error: null, certificate: stored });
+        certificateStored = true;
+      } catch (error) {
+        console.error("TK CERTIFICATE STORE FAILED:", applicationNumber, error);
+        certificateWarning =
+          "It could not be saved, so the customer can't download it from the dashboard. A copy is attached.";
+      }
+    } else if (certificateRequested) {
+      console.error("TK CERTIFICATE MISSING:", applicationNumber);
+      certificateWarning = "TK accepted the application but returned no provisional certificate.";
+    }
+
+    /**
+     * TEAM EMAIL COPY (best effort - never changes the outcome)
+     */
+    await sendTkTeamEmail({
+      data,
+      applicationNumber,
+      environment,
+      outcome: "accepted",
+      antragId,
+      referral,
+      attachments,
+      certificateWarning,
+      certificateCopy: certificateStored ? null : certificateFile,
+    });
 
     /**
      * PARTNER CONVERSION (same rules as the legacy flow)
@@ -437,12 +502,20 @@ export async function POST(req: Request) {
               <div style="margin:25px 0;padding:20px;background:#ecfeff;border-radius:10px;border:1px solid #cffafe">
                 <p style="margin:0;color:#115e59;font-weight:600;">✅ Application ID: ${escapeHtml(applicationNumber)}</p>
               </div>
+              ${
+                certificateFile
+                  ? `<p style="color:#555;">Your <b>provisional insurance certificate</b> from TK is attached${
+                      certificateStored ? " and you can also download it from your InsurBe dashboard" : ""
+                    }. TK will send your final membership confirmation by post.</p>`
+                  : ""
+              }
               <p style="color:#555;">Thank you for choosing InsurBe.</p>
               <br/>
               <p style="color:#333;">Warm regards,<br/><b>Team InsurBe</b></p>
             </div>
           </div>
         `,
+        attachments: certificateFile ? [certificateFile] : undefined,
       });
     } catch (mailError) {
       console.error("TK ACKNOWLEDGEMENT EMAIL FAILED:", mailError);

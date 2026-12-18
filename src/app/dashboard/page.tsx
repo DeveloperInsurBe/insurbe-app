@@ -23,12 +23,17 @@ import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 
+import DakApplications, { type CustomerDakApplication } from "./DakApplications";
+import DakDraftsCard from "./DakDraftsCard";
+
 interface Policy {
   id: string;
   name: string;
   status: string;
   startDate: string;
   isDak?: boolean;
+  /** TK provisional certificate download. */
+  certificateUrl?: string;
 }
 
 interface Document {
@@ -276,6 +281,7 @@ export default function DashboardPage() {
     [],
   );
   const [openingMawsitaDocId, setOpeningMawsitaDocId] = useState("");
+  const [dakApplications, setDakApplications] = useState<CustomerDakApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const hasFetchedRef = useRef(false);
@@ -326,10 +332,20 @@ export default function DashboardPage() {
         const mawsitaRows = Array.isArray(mawsitaData?.rows)
           ? (mawsitaData.rows as MawsitaRecord[])
           : [];
+
+        // Live DAK status from the DAK portal (only when switched on for this environment).
+        const dakRes = await fetch("/api/customer/dak", {
+          headers: { "Cache-Control": "no-cache" },
+          signal: controller.signal,
+        }).catch(() => null);
+        const dakData = dakRes?.ok ? await dakRes.json() : null;
+        const dakEnabled = dakData?.enabled === true;
         if (!isMounted) return;
+        setDakApplications(dakEnabled && Array.isArray(dakData.applications) ? dakData.applications : []);
 
         setPolicies(
-          apps.map((a: any) => {
+          // With the DAK portal on, DAK applications get their own section below.
+          apps.filter((a: { provider?: string }) => !(dakEnabled && a.provider === "DAK")).map((a: any) => {
             const isDakOrTk = a.provider === "DAK" || a.provider === "TK";
             return {
               id: a.id,
@@ -354,6 +370,10 @@ export default function DashboardPage() {
               startDate: new Date(a.createdAt).toDateString(),
 
               isDak: isDakOrTk,
+
+              certificateUrl: a.certificateAvailable
+                ? `/api/customer/tk/certificate/${a.id}`
+                : undefined,
             };
           }),
         );
@@ -422,6 +442,17 @@ export default function DashboardPage() {
       controller.abort();
     };
   }, [session?.user?.email]);
+
+  // After a DAK reply: reload only the DAK section.
+  const refreshDakApplications = async () => {
+    try {
+      const response = await fetch("/api/customer/dak", { headers: { "Cache-Control": "no-cache" } });
+      const data = response.ok ? await response.json() : null;
+      if (data?.enabled && Array.isArray(data.applications)) setDakApplications(data.applications);
+    } catch {
+      // keep the current view; the next page load shows the new status
+    }
+  };
 
   const downloadPDF = async (id: string) => {
     try {
@@ -748,8 +779,14 @@ export default function DashboardPage() {
               </motion.div>
             </>
           )}
-          {/* Applications */}
+          {(activePage === "Home" || activePage === "Insurance") && <DakDraftsCard />}
           {(activePage === "Home" || activePage === "Insurance") && (
+            <DakApplications applications={dakApplications} onChanged={refreshDakApplications} />
+          )}
+
+          {/* Applications */}
+          {(activePage === "Home" || activePage === "Insurance") &&
+            (policies.length > 0 || dakApplications.length === 0) && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -829,7 +866,17 @@ export default function DashboardPage() {
 
                               {/* Desktop buttons */}
                               <div className="hidden sm:flex items-center gap-2">
-                                {policy.isDak ? null : isCompleted ? (
+                                {policy.isDak ? (
+                                  policy.certificateUrl ? (
+                                    <a
+                                      href={policy.certificateUrl}
+                                      className="flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-semibold rounded-xl transition-colors"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />{" "}
+                                      Provisional certificate
+                                    </a>
+                                  ) : null
+                                ) : isCompleted ? (
                                   <>
                                     <motion.button
                                       whileHover={{ y: -1 }}
@@ -914,7 +961,17 @@ export default function DashboardPage() {
 
                             {/* Mobile buttons */}
                             <div className="flex flex-col gap-2 mt-4 sm:hidden">
-                              {policy.isDak ? null : isCompleted ? (
+                              {policy.isDak ? (
+                                policy.certificateUrl ? (
+                                  <a
+                                    href={policy.certificateUrl}
+                                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-xl"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />{" "}
+                                    Provisional certificate
+                                  </a>
+                                ) : null
+                              ) : isCompleted ? (
                                 <>
                                   <motion.button
                                     whileTap={{ scale: 0.97 }}

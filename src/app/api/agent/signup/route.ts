@@ -2,8 +2,18 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 
 import { prisma } from "@/lib/prisma";
+import { SHOW_PARTNER_CATEGORIES } from "@/lib/partnerCategory";
+import { INVALID_INVITE_MESSAGE, resolveTeamInvite } from "@/lib/team/invite";
 
 export async function POST(req: Request) {
+  // New agent accounts are closed while the signup page only offers partner accounts.
+  if (!SHOW_PARTNER_CATEGORIES) {
+    return NextResponse.json(
+      { message: "Agent signup is currently closed. Please sign up as a partner." },
+      { status: 403 },
+    );
+  }
+
   try {
     const body = await req.json();
     const {
@@ -14,6 +24,7 @@ export async function POST(req: Request) {
       confirmPassword,
       companyName,
       brokerType,
+      invite,
     } = body || {};
     const normalizedEmail = String(email || "").trim().toLowerCase();
 
@@ -38,42 +49,29 @@ export async function POST(req: Request) {
       );
     }
 
+    // Invite link of a Sales Leader: the new agent joins that team.
+    const teamAdminId = await resolveTeamInvite(invite);
+    if (teamAdminId === null) {
+      return NextResponse.json({ message: INVALID_INVITE_MESSAGE }, { status: 400 });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
 
+    // Never take over an existing account: signing up must not change another
+    // user's password or role (customers, partners, admins, ...).
     if (existingUser) {
-      if (existingUser.role === "agent") {
-        return NextResponse.json(
-          { message: "Agent account already exists" },
-          { status: 409 },
-        );
-      }
-
-      const updatedUser = await prisma.user.update({
-        where: { email: normalizedEmail },
-        data: {
-          firstName,
-          lastName,
-          companyName,
-          password: hashedPassword,
-          role: "agent",
-        },
-      });
-
-      if (brokerType) {
-        await prisma.partnerProfile.upsert({
-          where: { userId: updatedUser.id },
-          update: { position: brokerType },
-          create: { userId: updatedUser.id, position: brokerType },
-        });
-      }
-
       return NextResponse.json(
-        { message: "Agent account created successfully", email: updatedUser.email },
-        { status: 200 },
+        {
+          message:
+            existingUser.role === "agent"
+              ? "Agent account already exists"
+              : "An account with this email already exists. Please use another email or contact support@insurbe.com.",
+        },
+        { status: 409 },
       );
     }
 
@@ -85,6 +83,8 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         password: hashedPassword,
         role: "agent",
+        partnerCategory: "agent",
+        teamAdminId: teamAdminId ?? null,
       },
     });
 
