@@ -46,8 +46,8 @@ export async function saveDakDocument({
       source,
       bucket,
       storagePath,
-      // InsurBe's own application PDF needs no manual review.
-      reviewStatus: source === "insurbe" ? "auto" : "pending",
+      // InsurBe's own PDFs (application, English membership confirmation) need no manual review.
+      reviewStatus: source === "insurbe" || source === "dak_letter" ? "auto" : "pending",
       uploadedBy,
     },
   });

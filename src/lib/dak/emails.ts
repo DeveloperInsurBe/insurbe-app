@@ -96,7 +96,7 @@ export function sendDakClosedEmail(customer: Customer, outcome: "Cancelled" | "N
 export function sendDakActiveEmail(
   customer: Customer,
   allocation: { membershipNumber: string; kvnr?: string | null; startDate: string },
-  letter?: { filename: string; content: Buffer },
+  letters: { filename: string; content: Buffer }[] = [],
 ) {
   return send({
     from: FROM,
@@ -112,9 +112,15 @@ export function sendDakActiveEmail(
          ${allocation.kvnr ? `<tr><td style="padding:4px 16px 4px 0;color:#6b7280">Health insurance number (KVNR)</td><td><b>${escapeHtml(allocation.kvnr)}</b></td></tr>` : ""}
          <tr><td style="padding:4px 16px 4px 0;color:#6b7280">Insured from</td><td><b>${formatDate(allocation.startDate)}</b></td></tr>
        </table>
-       ${letter ? `<p style="margin:0">Your membership confirmation letter is attached.</p>` : ""}`,
+       ${
+         letters.length > 1
+           ? `<p style="margin:0">Attached are your membership letter from DAK and an English membership confirmation from InsurBe.</p>`
+           : letters.length
+             ? `<p style="margin:0">Your membership confirmation letter is attached.</p>`
+             : ""
+       }`,
     ),
-    attachments: letter ? [letter] : undefined,
+    attachments: letters.length ? letters : undefined,
   });
 }
 

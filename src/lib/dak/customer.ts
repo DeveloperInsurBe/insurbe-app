@@ -38,7 +38,11 @@ export async function getCustomerDakApplications(email: string) {
         orderBy: { createdAt: "asc" },
         select: { id: true, relatedField: true, message: true, dueDate: true, createdAt: true },
       },
-      documents: { where: { source: "dak_letter", deletedAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
+      documents: {
+        where: { source: "dak_letter", deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, name: true, uploadedBy: true },
+      },
     },
   });
 
@@ -76,7 +80,10 @@ export async function getCustomerDakApplications(email: string) {
             }))
           : [],
       membership: active ? { number: item.membershipNumber, startDate: item.confirmedStartDate } : null,
-      letter: active && item.documents[0] ? { id: item.documents[0].id, name: item.documents[0].name } : null,
+      // DAK's letter first, then InsurBe's English confirmation (uploaded by "InsurBe").
+      letters: active
+        ? item.documents.map((document) => ({ id: document.id, name: document.name, english: document.uploadedBy === "InsurBe" }))
+        : [],
       reason: closed ? item.closedReason : null,
       /** German address: null when not asked (feature off, address already German, or closed). */
       germanAddress: addressState

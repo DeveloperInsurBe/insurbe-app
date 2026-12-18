@@ -120,5 +120,6 @@ export async function findDakCaseForAction(caseNumber: string) {
     caseNumber: item.caseNumber,
     status: caseStatus(item.status),
     customer: { email: applicant.email, name: applicant.name, caseNumber: item.caseNumber },
+    applicant,
   };
 }

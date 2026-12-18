@@ -428,13 +428,18 @@ function DakCard({ app, index, onChanged }: { app: CustomerDakApplication; index
                 <dd className="font-semibold text-gray-900">{formatDate(app.membership.startDate)}</dd>
               </div>
             </dl>
-            {app.letter && (
-              <a
-                href={`/api/customer/dak/letter/${app.letter.id}`}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-semibold rounded-xl transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" /> Download membership letter
-              </a>
+            {app.letters.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {app.letters.map((letter) => (
+                  <a
+                    key={letter.id}
+                    href={`/api/customer/dak/letter/${letter.id}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-semibold rounded-xl transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" /> {letter.english ? "Download English confirmation" : "Download membership letter"}
+                  </a>
+                ))}
+              </div>
             )}
           </div>
         )}
