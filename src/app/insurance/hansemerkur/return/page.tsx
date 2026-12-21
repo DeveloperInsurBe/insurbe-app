@@ -31,7 +31,7 @@ export default async function HmrReturnPage({ searchParams }: { searchParams: Pr
 
   const { product } = payload;
   const confirmed = payload.policyStatus === "CONFIRMED";
-  const ended = ["CANCELLED", "RESERVED_CANCELLED", "TERMINATED"].includes(payload.policyStatus);
+  const ended = ["CANCELLED", "RESERVED_CANCELLED", "TERMINATED", "EXPIRED"].includes(payload.policyStatus);
   const selfUrl = `/insurance/hansemerkur/return?ref=${encodeURIComponent(ref)}&token=${encodeURIComponent(token)}`;
 
   return (
