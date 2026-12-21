@@ -92,6 +92,8 @@ export async function startHmrBooking(params: {
   insuranceCompany: string;
   customer: BookingCustomer;
   partnerRef: string | null;
+  /** Site the customer booked on; HanseMerkur's payment page sends them back there. */
+  returnBaseUrl: string;
 }) {
   const offers = await fetchQuotes(params.quote);
   const product = offers.find(
@@ -190,8 +192,9 @@ export async function startHmrBooking(params: {
     select: { id: true },
   });
 
-  // HanseMerkur's hosted payment page; the customer comes back to our return page.
-  const baseUrl = process.env.NEXTAUTH_URL || "https://insurbe.com";
+  // HanseMerkur's hosted payment page; the customer comes back to our return page
+  // on the same site they booked on (dev bookings must not return to the live site).
+  const baseUrl = params.returnBaseUrl;
   const payment = await hmrRequest<{ approvalUrl?: string }>("payment", "/v1/payments?locale=en", {
     method: "POST",
     body: {
@@ -215,6 +218,24 @@ export async function startHmrBooking(params: {
   return { approvalUrl: payment.approvalUrl, policyNumber };
 }
 
+const RETURN_HOSTS = /^(?:www\.)?insurbe\.com$|^dev\.insurbe\.com$|^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i;
+
+/**
+ * Base URL for HanseMerkur's return link: HMR_RETURN_BASE_URL if set, else the
+ * site the booking request came from (only our own hosts), else the main site.
+ */
+export function hmrReturnBaseUrl(requestUrl: string) {
+  const configured = process.env.HMR_RETURN_BASE_URL?.trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  try {
+    const url = new URL(requestUrl);
+    if (RETURN_HOSTS.test(url.host)) return url.origin;
+  } catch {
+    // fall through
+  }
+  return (process.env.NEXTAUTH_URL || "https://insurbe.com").replace(/\/+$/, "");
+}
+
 /** Loads our booking record for the return page (id + secret token from the return URL). */
 export async function findHmrBooking(id: string, token: string) {
   if (!id || !token || id.length > 64 || token.length > 64) return null;
@@ -234,7 +255,7 @@ export async function findHmrBooking(id: string, token: string) {
  */
 export async function refreshHmrBooking(record: NonNullable<Awaited<ReturnType<typeof findHmrBooking>>>) {
   const { payload } = record;
-  if (record.status === "CONFIRMED") return payload;
+  if (record.status === "CONFIRMED" || record.status === "EXPIRED") return payload;
 
   const query = new URLSearchParams({
     requestorId: process.env.HMR_REQUESTOR_ID ?? "",
@@ -351,6 +372,7 @@ export async function checkOpenHmrBookings(limit = 50) {
     select: { id: true, provider: true, status: true, payload: true, partnerId: true, source: true },
   });
   let confirmed = 0;
+  let expired = 0;
   let failed = 0;
   for (const row of open) {
     const payload = row.payload as unknown as HmrPayload;
@@ -359,9 +381,19 @@ export async function checkOpenHmrBookings(limit = 50) {
       const result = await refreshHmrBooking({ ...row, payload });
       if (result.policyStatus === "CONFIRMED") confirmed += 1;
     } catch (error) {
+      // 4020: HanseMerkur no longer knows the reservation (unpaid, dropped after 14 days).
+      const reservedAt = Date.parse(payload.reservedAt);
+      if (error instanceof HmrApiError && error.code === "4020" && Date.now() - reservedAt > 14 * 86_400_000) {
+        await prisma.insuranceApplication.updateMany({
+          where: { id: row.id, status: "RESERVED" },
+          data: { status: "EXPIRED", payload: { ...payload, policyStatus: "EXPIRED" } as unknown as Prisma.InputJsonValue },
+        });
+        expired += 1;
+        continue;
+      }
       failed += 1;
       console.error("HMR CHECK ERROR:", payload.policyNumber, (error as Error).message);
     }
   }
-  return { checked: open.length, confirmed, failed };
+  return { checked: open.length, confirmed, expired, failed };
 }

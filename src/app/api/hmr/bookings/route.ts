@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { HmrApiError } from "@/lib/hmr/api";
-import { hmrBookingEnabled, startHmrBooking, validateCustomer } from "@/lib/hmr/bookings";
+import { hmrBookingEnabled, hmrReturnBaseUrl, startHmrBooking, validateCustomer } from "@/lib/hmr/bookings";
 import { QuoteError, validateQuoteInput } from "@/lib/hmr/quotes";
 
 export const maxDuration = 60;
@@ -45,7 +45,14 @@ export async function POST(req: Request) {
     // Partner / agent who referred the customer (cookie set by the referral link).
     const partnerRef = decodeURIComponent((await cookies()).get("partner_ref")?.value ?? "") || null;
 
-    const result = await startHmrBooking({ quote, productId, insuranceCompany, customer, partnerRef });
+    const result = await startHmrBooking({
+      quote,
+      productId,
+      insuranceCompany,
+      customer,
+      partnerRef,
+      returnBaseUrl: hmrReturnBaseUrl(req.url),
+    });
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof QuoteError) return NextResponse.json({ error: error.message }, { status: error.status });
