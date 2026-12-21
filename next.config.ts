@@ -1,5 +1,19 @@
 /** @type {import('next').NextConfig} */
+// Same rule as isTestSite() in src/lib/siteEnv.ts (test site = dev.insurbe.com).
+const isTestSite =
+  process.env.SITE_ENV === "test" || process.env.VERCEL_GIT_COMMIT_REF === "dev";
+
 const nextConfig = {
+  async headers() {
+    if (!isTestSite) return [];
+    // Keep every page and file of the test site out of search engines.
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+    ];
+  },
   experimental: {
     // Reuse already-visited dynamic pages (e.g. portal menus) for 30s on client-side
     // navigation instead of re-rendering on the server every click.
