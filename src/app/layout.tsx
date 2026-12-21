@@ -11,6 +11,8 @@ import { Providers } from "./providers";
 import LayoutWrapper from "./components/LayoutWrapper";
 import { Toaster } from "sonner";
 import ReferralCapture from "./components/ReferralCapture";
+import TestSiteBanner from "./components/TestSiteBanner";
+import { isTestSite } from "@/lib/siteEnv";
 
 // Fonts are kept in the repo (latin subset, variable weight) instead of
 // next/font/google, so the build never has to download them from Google.
@@ -43,6 +45,8 @@ const lexend = localFont({
 export const metadata: Metadata = {
   title: "InsurBe",
   description: "Unlock the Best Insurance Solutions in Germany",
+  // The test site (dev.insurbe.com) must not show up in search results.
+  ...(isTestSite() ? { robots: { index: false, follow: false } } : {}),
 };
 
 export default function RootLayout({
@@ -88,6 +92,7 @@ export default function RootLayout({
         className={`font-jost ${geistSans.variable} ${geistMono.variable} antialiased gradient-to-br from-white to-[#fdf3ff] min-h-screen`}
         suppressHydrationWarning
       >
+        {isTestSite() && <TestSiteBanner />}
         <Providers>
           <ReferralCapture />
           <LayoutWrapper>{children}</LayoutWrapper>
