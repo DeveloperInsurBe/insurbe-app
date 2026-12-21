@@ -32,8 +32,12 @@ interface Policy {
   status: string;
   startDate: string;
   isDak?: boolean;
-  /** TK provisional certificate download. */
+  /** TK provisional certificate download, or HanseMerkur's policy document. */
   certificateUrl?: string;
+  /** Button text for certificateUrl (default "Provisional certificate"). */
+  certificateLabel?: string;
+  /** Extra line under the name, e.g. the HanseMerkur policy number. */
+  subtitle?: string;
 }
 
 interface Document {
@@ -137,6 +141,16 @@ const STATUS_META: Record<
     nextDetail: string;
   }
 > = {
+  insured: {
+    label: "Insured",
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    border: "border-emerald-200",
+    dot: "bg-emerald-500",
+    progress: 100,
+    nextStep: "You're insured with HanseMerkur",
+    nextDetail: "Your insurance certificate is available from HanseMerkur.",
+  },
   completed: {
     label: "Submitted",
     color: "text-emerald-600",
@@ -346,6 +360,24 @@ export default function DashboardPage() {
         setPolicies(
           // With the DAK portal on, DAK applications get their own section below.
           apps.filter((a: { provider?: string }) => !(dakEnabled && a.provider === "DAK")).map((a: any) => {
+            if (a.provider === "HMR") {
+              const cover = [a.hmr?.contractBegin, a.hmr?.contractEnd]
+                .filter(Boolean)
+                .map((value: string) => new Date(value).toDateString())
+                .join(" – ");
+              return {
+                id: a.id,
+                name: a.hmr?.productTitle ? `HanseMerkur · ${a.hmr.productTitle}` : "HanseMerkur Health Insurance",
+                status: "insured",
+                startDate: new Date(a.createdAt).toDateString(),
+                subtitle: [a.hmr?.policyNumber ? `Policy ${a.hmr.policyNumber}` : "", cover ? `Cover ${cover}` : ""]
+                  .filter(Boolean)
+                  .join(" · "),
+                isDak: true,
+                certificateUrl: a.hmr?.policyUrl || undefined,
+                certificateLabel: "Insurance certificate",
+              };
+            }
             const isDakOrTk = a.provider === "DAK" || a.provider === "TK";
             return {
               id: a.id,
@@ -378,7 +410,7 @@ export default function DashboardPage() {
           }),
         );
         const hallescheDocuments: Document[] = apps
-          .filter((a: any) => a.provider !== "DAK" && a.provider !== "TK")
+          .filter((a: any) => a.provider !== "DAK" && a.provider !== "TK" && a.provider !== "HMR")
           .flatMap((a: any) => {
             const uploadedDocs = Array.isArray(a.uploadedDocs) ? a.uploadedDocs : [];
             const uploadedAt = new Date(a.createdAt).toDateString();
@@ -554,8 +586,10 @@ export default function DashboardPage() {
     );
   }
 
-  const inProgress = policies.filter((p) => p.status !== "completed").length;
-  const completed = policies.filter((p) => p.status === "completed").length;
+  // "insured" = paid HanseMerkur booking; nothing left for the customer to do.
+  const isDone = (p: Policy) => p.status === "completed" || p.status === "insured";
+  const inProgress = policies.filter((p) => !isDone(p)).length;
+  const completed = policies.filter(isDone).length;
   const handleSignOut = () => signOut({ callbackUrl: "/login" });
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -680,7 +714,7 @@ export default function DashboardPage() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
-                      const f = policies.find((p) => p.status !== "completed");
+                      const f = policies.find((p) => !isDone(p));
                       if (f) router.push(`/application/${f.id}?resume=1`);
                     }}
                     className="self-start sm:self-center flex-shrink-0 bg-white text-blue-600 text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-2"
@@ -829,7 +863,7 @@ export default function DashboardPage() {
                       : policies
                     ).map((policy, i) => {
                       const meta = getStatusMeta(policy.status);
-                      const isCompleted = policy.status === "completed";
+                      const isCompleted = policy.status === "completed" || policy.status === "insured";
 
                       return (
                         <motion.div
@@ -854,6 +888,9 @@ export default function DashboardPage() {
                                 <p className="text-xs text-gray-400">
                                   Started {policy.startDate}
                                 </p>
+                                {policy.subtitle ? (
+                                  <p className="text-xs text-gray-500">{policy.subtitle}</p>
+                                ) : null}
                               </div>
                               <span
                                 className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold rounded-full border ${meta.bg} ${meta.border} ${meta.color}`}
@@ -870,10 +907,11 @@ export default function DashboardPage() {
                                   policy.certificateUrl ? (
                                     <a
                                       href={policy.certificateUrl}
+                                      {...(policy.certificateUrl.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                                       className="flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-semibold rounded-xl transition-colors"
                                     >
                                       <Download className="w-3.5 h-3.5" />{" "}
-                                      Provisional certificate
+                                      {policy.certificateLabel ?? "Provisional certificate"}
                                     </a>
                                   ) : null
                                 ) : isCompleted ? (
@@ -921,9 +959,11 @@ export default function DashboardPage() {
                               <p
                                 className={`text-[11px] font-semibold mb-0.5 ${isCompleted ? "text-emerald-600" : "text-blue-600"}`}
                               >
-                                {isCompleted
-                                  ? "Policy submitted"
-                                  : "Next step"}
+                                {policy.status === "insured"
+                                  ? "Insured"
+                                  : isCompleted
+                                    ? "Policy submitted"
+                                    : "Next step"}
                               </p>
                               <p className="text-xs text-gray-600">
                                 {meta.nextStep}
@@ -965,10 +1005,11 @@ export default function DashboardPage() {
                                 policy.certificateUrl ? (
                                   <a
                                     href={policy.certificateUrl}
+                                    {...(policy.certificateUrl.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-xl"
                                   >
                                     <Download className="w-3.5 h-3.5" />{" "}
-                                    Provisional certificate
+                                    {policy.certificateLabel ?? "Provisional certificate"}
                                   </a>
                                 ) : null
                               ) : isCompleted ? (

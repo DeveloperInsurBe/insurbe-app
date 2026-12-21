@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Loader2, Mail, MapPin, Phone, X } from "lucide-react";
+import { ChevronRight, ExternalLink, Loader2, Mail, MapPin, Phone, X } from "lucide-react";
 
 import { initials, statusTone } from "../adminUi";
 import { COMMISSION_STATUSES, type ApplicationRow } from "./shared";
@@ -11,6 +11,7 @@ import { COMMISSION_STATUSES, type ApplicationRow } from "./shared";
 const KIND_STYLE: Record<ApplicationRow["kind"], string> = {
   TK: "bg-blue-50 text-blue-700 border-blue-200",
   DAK: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  HMR: "bg-teal-50 text-teal-700 border-teal-200",
   private: "bg-[#820ad1]/5 text-[#820ad1] border-[#820ad1]/20",
 };
 
@@ -50,7 +51,7 @@ function KindBadge({ kind }: { kind: ApplicationRow["kind"] }) {
     <span
       className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${KIND_STYLE[kind]}`}
     >
-      {kind === "private" ? "Private" : kind}
+      {kind === "private" ? "Private" : kind === "HMR" ? "HanseMerkur" : kind}
     </span>
   );
 }
@@ -240,7 +241,7 @@ export default function ApplicationsTable({
               <KindBadge kind={row.kind} />
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-gray-700">
-                  {row.kind === "private" ? row.product : "Public insurance"}
+                  {row.kind === "private" || row.kind === "HMR" ? row.product : "Public insurance"}
                 </p>
                 <p className="truncate font-mono text-[11px] text-gray-400">
                   {row.orderId}
@@ -344,6 +345,21 @@ export default function ApplicationsTable({
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-emerald-600" />
                 </Link>
+              ) : null}
+
+              {selected.policyUrl ? (
+                <a
+                  href={selected.policyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 transition-colors hover:bg-teal-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-bold uppercase tracking-wide text-teal-700">HanseMerkur</span>
+                    <span className="mt-0.5 block text-sm font-semibold text-gray-900">Insurance certificate</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-teal-600" />
+                </a>
               ) : null}
 
               <section className="rounded-xl border border-gray-200 p-3">

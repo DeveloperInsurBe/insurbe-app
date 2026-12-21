@@ -42,8 +42,10 @@ export async function GET() {
           createdAt: "desc",
         },
       });
+    // HanseMerkur bookings are listed below from their own record.
+    const ownApplications = applications.filter((app) => !app.orderId.startsWith("HMR-"));
 
-    console.log("📋 Applications found:", applications.length);
+    console.log("📋 Applications found:", ownApplications.length);
 
     /**
      * DAK APPLICATIONS
@@ -101,11 +103,50 @@ const formattedInsuranceApps =
   );
 
     /**
-     * MERGE BOTH
+     * HANSEMERKUR BOOKINGS (paid and confirmed only)
+     */
+    const email = session.user.email.toLowerCase();
+    const hmrBookings = (
+      await prisma.insuranceApplication.findMany({
+        where: { provider: "HMR", status: "CONFIRMED" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, applicationNumber: true, createdAt: true, payload: true },
+      })
+    ).filter((app) => {
+      const customer = (app.payload as { customer?: { email?: string } } | null)?.customer;
+      return customer?.email?.toLowerCase() === email;
+    });
+    const formattedHmrBookings = hmrBookings.map((app) => {
+      const payload = app.payload as {
+        policyNumber?: string;
+        policyUrl?: string | null;
+        product?: { title?: string; contractBegin?: string; contractEnd?: string };
+      };
+      return {
+        id: app.id,
+        orderId: app.applicationNumber,
+        provider: "HMR",
+        status: "insured",
+        createdAt: app.createdAt,
+        isDak: false,
+        hmr: {
+          policyNumber: payload.policyNumber ?? "",
+          productTitle: payload.product?.title ?? "",
+          contractBegin: payload.product?.contractBegin ?? "",
+          contractEnd: payload.product?.contractEnd ?? "",
+          // Only ever link to HanseMerkur's own servers.
+          policyUrl: /^https:\/\/[a-z0-9.-]+\.hmrv\.de\//i.test(payload.policyUrl ?? "") ? payload.policyUrl : null,
+        },
+      };
+    });
+
+    /**
+     * MERGE ALL
      */
 const mergedApplications = [
-  ...applications,
+  ...ownApplications,
   ...formattedInsuranceApps,
+  ...formattedHmrBookings,
 ].sort(
   (a: any, b: any) =>
     new Date(b.createdAt).getTime() -

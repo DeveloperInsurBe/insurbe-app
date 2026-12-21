@@ -52,6 +52,7 @@ export default async function AdminApplicationsPage({
       count(withoutProduct),
       count({ AND: [withoutProduct, productWhere("tk", context)] }),
       count({ AND: [withoutProduct, productWhere("dak", context)] }),
+      count({ AND: [withoutProduct, productWhere("hmr", context)] }),
       count({ AND: [withoutProduct, productWhere("private", context)] }),
     ]),
     prisma.application.groupBy({
@@ -238,7 +239,8 @@ export default async function AdminApplicationsPage({
               { ...PRODUCTS[0], count: productCounts[0] },
               { ...PRODUCTS[1], count: productCounts[1], dot: "bg-blue-500" },
               { ...PRODUCTS[2], count: productCounts[2], dot: "bg-emerald-500" },
-              { ...PRODUCTS[3], count: productCounts[3], dot: "bg-[#820ad1]" },
+              { ...PRODUCTS[3], count: productCounts[3], dot: "bg-teal-500" },
+              { ...PRODUCTS[4], count: productCounts[4], dot: "bg-[#820ad1]" },
             ]}
             active={filters.product}
             hrefFor={(value) => href({ product: value as ApplicationFilters["product"] })}

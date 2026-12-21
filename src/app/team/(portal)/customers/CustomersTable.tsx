@@ -18,6 +18,7 @@ const COMMISSION_TONE: Record<string, string> = {
 const KIND_STYLE: Record<ApplicationRow["kind"], string> = {
   TK: "bg-blue-50 text-blue-700 border-blue-200",
   DAK: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  HMR: "bg-teal-50 text-teal-700 border-teal-200",
   private: "bg-[#820ad1]/5 text-[#820ad1] border-[#820ad1]/20",
 };
 
@@ -74,7 +75,7 @@ export default function CustomersTable({ rows }: { rows: ApplicationRow[] }) {
               <span className="block truncate text-xs text-gray-500">{row.email || row.orderId}</span>
             </span>
             <span className="flex min-w-0 items-center gap-2">
-              <Badge className={KIND_STYLE[row.kind]}>{row.kind === "private" ? "Private" : row.kind}</Badge>
+              <Badge className={KIND_STYLE[row.kind]}>{row.kind === "private" ? "Private" : row.kind === "HMR" ? "HanseMerkur" : row.kind}</Badge>
               <span className="min-w-0">
                 <span className="block truncate text-xs text-gray-700">{formatDate(row.createdAt)}</span>
                 {row.dak ? <span className="block truncate text-[11px] text-gray-500">DAK: {row.dak.status}</span> : null}
@@ -111,7 +112,7 @@ export default function CustomersTable({ rows }: { rows: ApplicationRow[] }) {
 
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className={KIND_STYLE[selected.kind]}>{selected.kind === "private" ? "Private" : selected.kind}</Badge>
+                <Badge className={KIND_STYLE[selected.kind]}>{selected.kind === "private" ? "Private" : selected.kind === "HMR" ? "HanseMerkur" : selected.kind}</Badge>
                 <Badge className="border-gray-200 bg-gray-50 text-gray-700">{formatStatus(selected.status)}</Badge>
                 {selected.dak ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">DAK: {selected.dak.status}</Badge> : null}
                 <span className="text-xs text-gray-500">{formatDate(selected.createdAt, true)}</span>
