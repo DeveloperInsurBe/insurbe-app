@@ -18,7 +18,7 @@ export type ApplicationRow = {
   phone: string;
   location: string;
   product: string;
-  kind: "TK" | "DAK" | "private";
+  kind: "TK" | "DAK" | "HMR" | "private";
   source: "direct" | "partner" | "agent";
   referrer: string;
   commission: number;
@@ -26,4 +26,6 @@ export type ApplicationRow = {
   extra: [string, string][];
   /** DAK provider portal review state (DAK applications only). */
   dak: { caseNumber: string; status: string } | null;
+  /** HanseMerkur policy document link (HanseMerkur bookings only). */
+  policyUrl?: string | null;
 };

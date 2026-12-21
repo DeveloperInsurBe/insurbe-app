@@ -35,7 +35,8 @@ export function statusTone(status: string) {
     value.includes("complete") ||
     value.includes("approve") ||
     value.includes("active") ||
-    value === "submitted"
+    value === "submitted" ||
+    value === "insured"
   ) {
     return "bg-emerald-50 text-emerald-700 border-emerald-200";
   }

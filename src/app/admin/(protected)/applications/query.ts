@@ -13,11 +13,14 @@ import type { ApplicationRow } from "./shared";
 export { COMMISSION_STATUSES, type ApplicationRow } from "./shared";
 
 export const PUBLIC_PRODUCT = "Public Health Insurance";
+/** Application rows of HanseMerkur bookings have order IDs "HMR-<policy number>". */
+export const HMR_ORDER_PREFIX = "HMR-";
 
 export const PRODUCTS = [
   { value: "all", label: "All" },
   { value: "tk", label: "TK" },
   { value: "dak", label: "DAK" },
+  { value: "hmr", label: "HanseMerkur" },
   { value: "private", label: "Private" },
 ] as const;
 
@@ -202,11 +205,15 @@ export function buildWhere(
 }
 
 export function productWhere(
-  product: "tk" | "dak" | "private",
+  product: "tk" | "dak" | "hmr" | "private",
   context: FilterContext,
 ): Prisma.ApplicationWhereInput {
+  if (product === "hmr") return { orderId: { startsWith: HMR_ORDER_PREFIX } };
   if (product === "private") {
-    return { OR: [{ product: null }, { product: { not: PUBLIC_PRODUCT } }] };
+    return {
+      OR: [{ product: null }, { product: { not: PUBLIC_PRODUCT } }],
+      NOT: { orderId: { startsWith: HMR_ORDER_PREFIX } },
+    };
   }
 
   const provider = product === "tk" ? "TK" : "DAK";
@@ -280,11 +287,15 @@ export async function getApplicationRows(
     .filter((app) => app.product === PUBLIC_PRODUCT)
     .map((app) => app.orderId);
 
+  const hmrOrderIds = applications
+    .filter((app) => app.orderId.startsWith(HMR_ORDER_PREFIX))
+    .map((app) => app.orderId);
+
   const referrerIds = [
     ...new Set(applications.map((app) => app.partnerId).filter((id): id is string => !!id)),
   ];
 
-  const [publicApps, referrers] = await Promise.all([
+  const [publicApps, referrers, hmrApps] = await Promise.all([
     publicOrderIds.length
       ? prisma.insuranceApplication.findMany({
           where: {
@@ -321,7 +332,15 @@ export async function getApplicationRows(
           },
         })
       : [],
+    hmrOrderIds.length
+      ? prisma.insuranceApplication.findMany({
+          where: { provider: "HMR", applicationNumber: { in: hmrOrderIds } },
+          select: { applicationNumber: true, status: true, payload: true },
+        })
+      : [],
   ]);
+
+  const hmrByOrderId = new Map(hmrApps.map((app) => [app.applicationNumber ?? "", app]));
 
   const publicByRef = new Map<string, (typeof publicApps)[number]>();
 
@@ -342,6 +361,9 @@ export async function getApplicationRows(
   }
 
   return applications.map((app) => {
+    const hmrApp = hmrByOrderId.get(app.orderId);
+    if (hmrApp) return hmrRow(app, hmrApp, referrerName);
+
     const publicApp =
       app.product === PUBLIC_PRODUCT ? publicByRef.get(app.orderId) : undefined;
     const payload = (publicApp?.payload as { personal?: Personal; selectPlan?: Personal } | null) ?? {};
@@ -387,3 +409,79 @@ export async function getApplicationRows(
     };
   });
 }
+
+type HmrPayload = {
+  customer?: Personal;
+  product?: { title?: string; premium?: number; currency?: string; contractBegin?: string; contractEnd?: string };
+  policyNumber?: string;
+  policyStatus?: string;
+  policyUrl?: string | null;
+  confirmedAt?: string;
+};
+
+const hmrDay = (value?: string) =>
+  value
+    ? new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Europe/Berlin" })
+    : "";
+
+/** Admin row for a HanseMerkur booking (details live in its InsuranceApplication). */
+function hmrRow(
+  app: {
+    id: string;
+    orderId: string;
+    createdAt: Date;
+    status: string;
+    firstName: string | null;
+    lastName: string | null;
+    source: string | null;
+    partnerId: string | null;
+    commission: number;
+    commissionStatus: string;
+  },
+  hmrApp: { status: string; payload: Prisma.JsonValue },
+  referrerName: Map<string, string>,
+): ApplicationRow {
+  const payload = (hmrApp.payload as HmrPayload | null) ?? {};
+  const customer = payload.customer ?? {};
+  const product = payload.product ?? {};
+  const source: ApplicationRow["source"] =
+    app.source === "partner" || app.source === "agent" ? app.source : "direct";
+  const premium =
+    typeof product.premium === "number"
+      ? new Intl.NumberFormat("de-DE", { style: "currency", currency: product.currency || "EUR" }).format(product.premium)
+      : "";
+
+  return {
+    id: app.id,
+    orderId: app.orderId,
+    createdAt: app.createdAt.toISOString(),
+    status: hmrApp.status === "CONFIRMED" ? "Insured" : formatHmrStatus(hmrApp.status),
+    name: `${app.firstName || text(customer.givenName)} ${app.lastName || text(customer.surname)}`.trim(),
+    email: text(customer.email),
+    phone: text(customer.telephone),
+    location: [text(customer.cityName), text(customer.countryIsoCode)].filter(Boolean).join(", "),
+    product: text(product.title) || "HanseMerkur travel health insurance",
+    kind: "HMR",
+    source,
+    referrer:
+      source === "direct" || !app.partnerId
+        ? ""
+        : referrerName.get(`${source}:${app.partnerId}`) || app.partnerId,
+    commission: app.commission,
+    commissionStatus: app.commissionStatus,
+    extra: (
+      [
+        ["Policy number", text(payload.policyNumber)],
+        ["HanseMerkur status", text(payload.policyStatus || hmrApp.status)],
+        ["Cover", [hmrDay(product.contractBegin), hmrDay(product.contractEnd)].filter(Boolean).join(" – ")],
+        ["Premium", premium],
+        ["Paid / confirmed", payload.confirmedAt ? hmrDay(payload.confirmedAt) : ""],
+        ["Address", [`${text(customer.streetName)} ${text(customer.streetNumber)}`.trim(), `${text(customer.postalCode)} ${text(customer.cityName)}`.trim()].filter(Boolean).join(", ")],
+      ] as [string, string][]
+    ).filter(([, value]) => value),
+    dak: null,
+    policyUrl: payload.policyUrl || null,
+  };
+}
+
+const formatHmrStatus = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();

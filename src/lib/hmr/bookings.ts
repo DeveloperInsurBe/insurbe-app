@@ -22,6 +22,8 @@ import { fetchQuotes, QuoteError, type QuoteInput, type QuoteProduct } from "./q
 export const hmrBookingEnabled = () => process.env.HMR_API_ENABLED === "true" && process.env.HMR_BOOKING_ENABLED === "true";
 
 export const HMR_PROVIDER = "HMR";
+/** Product name on the Application row of a confirmed booking (admin list). */
+export const HMR_APPLICATION_PRODUCT = "Travel Health Insurance";
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export type BookingCustomer = {
@@ -270,8 +272,12 @@ export async function refreshHmrBooking(record: NonNullable<Awaited<ReturnType<t
   if (claimed.count !== 1) return confirmed;
 
   const { customer } = payload;
-  if (record.partnerId) {
-    const referral = await resolveReferralAttribution(record.partnerId);
+  // Every confirmed booking gets an Application row so it shows in the admin
+  // list; commission only when a partner or agent referred the customer.
+  {
+    const referral = record.partnerId
+      ? await resolveReferralAttribution(record.partnerId)
+      : { isAttributed: false as const, commission: 0 };
     await prisma.application.create({
       data: {
         orderId: `HMR-${payload.policyNumber}`,
@@ -281,8 +287,8 @@ export async function refreshHmrBooking(record: NonNullable<Awaited<ReturnType<t
         firstName: customer.givenName,
         lastName: customer.surname,
         partnerId: record.partnerId,
-        source: record.source,
-        product: "Travel Health Insurance",
+        source: record.source ?? "user",
+        product: HMR_APPLICATION_PRODUCT,
         commission: referral.isAttributed ? referral.commission : 0,
         commissionStatus: referral.isAttributed ? "Pending" : "Not Eligible",
       },
