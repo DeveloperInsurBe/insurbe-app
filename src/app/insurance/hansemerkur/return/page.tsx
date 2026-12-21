@@ -16,7 +16,10 @@ const money = (amount: number, currency: string) =>
 /** Where HanseMerkur's payment page sends the customer back. */
 export default async function HmrReturnPage({ searchParams }: { searchParams: Promise<{ ref?: string; token?: string }> }) {
   if (!hmrBookingEnabled()) notFound();
-  const { ref = "", token = "" } = await searchParams;
+  const params = await searchParams;
+  // HanseMerkur may glue "?status=..." to a parameter (see findHmrBooking).
+  const ref = (params.ref ?? "").split("?")[0];
+  const token = (params.token ?? "").split("?")[0];
   const record = await findHmrBooking(ref, token);
   if (!record) notFound();
 

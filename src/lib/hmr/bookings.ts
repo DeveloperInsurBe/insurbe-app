@@ -203,7 +203,8 @@ export async function startHmrBooking(params: {
       paymentMethod: {
         type: "PAY_BY_LINK",
         paymentCycle: "ONCE",
-        returnUrl: `${baseUrl}/insurance/hansemerkur/return?ref=${record.id}&token=${returnToken}`,
+        // "src" stays last: HanseMerkur glues "?status=..." to the end of the URL.
+        returnUrl: `${baseUrl}/insurance/hansemerkur/return?ref=${record.id}&token=${returnToken}&src=hmr`,
       },
     },
   });
@@ -237,7 +238,11 @@ export function hmrReturnBaseUrl(requestUrl: string) {
 }
 
 /** Loads our booking record for the return page (id + secret token from the return URL). */
-export async function findHmrBooking(id: string, token: string) {
+export async function findHmrBooking(rawId: string, rawToken: string) {
+  // HanseMerkur appends "?status=..." to our return URL even though it already
+  // has a query, so that text can end up glued to the last parameter.
+  const id = rawId.split("?")[0];
+  const token = rawToken.split("?")[0];
   if (!id || !token || id.length > 64 || token.length > 64) return null;
   const record = await prisma.insuranceApplication.findUnique({
     where: { id },
