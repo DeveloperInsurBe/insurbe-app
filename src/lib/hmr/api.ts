@@ -11,6 +11,8 @@ export class HmrApiError extends Error {
     public status: number,
     public code?: string,
     public requestId?: string,
+    /** Input field HanseMerkur rejected, e.g. "customer.email" (when it says). */
+    public field?: string,
   ) {
     super(message);
   }
@@ -70,7 +72,54 @@ export async function hmrRequest<T>(
       response.status,
       first?.messageCode,
       data?.requestId,
+      field?.field,
     );
   }
   return data;
+}
+
+// Readable names for the fields HanseMerkur may reject.
+const FIELD_LABELS: [RegExp, string][] = [
+  [/mail/i, "Email"],
+  [/phone/i, "Phone"],
+  [/given|first/i, "First name"],
+  [/surname|last|family/i, "Last name"],
+  [/street.*(number|no)|house/i, "House number"],
+  [/street/i, "Street"],
+  [/postal|zip/i, "Postal code"],
+  [/city/i, "City"],
+  [/country/i, "Country"],
+  [/birth/i, "Date of birth"],
+];
+
+/**
+ * Turns a HanseMerkur error into something a customer can act on.
+ * `customerFixable` is true when changing their details may help (HTTP 400);
+ * otherwise the problem is on HanseMerkur's or our side and they should retry.
+ */
+export function hmrCustomerError(error: HmrApiError): { message: string; customerFixable: boolean } {
+  if (error.code === "7900") {
+    return {
+      message: "HanseMerkur does not accept this email address. Please use a different email address (for example your personal one).",
+      customerFixable: true,
+    };
+  }
+  if (error.code === "4019") {
+    return {
+      message: "HanseMerkur already has a booking for this person and period. Please check your inbox or contact support@insurbe.com.",
+      customerFixable: true,
+    };
+  }
+  if (![400, 409, 422].includes(error.status)) {
+    return { message: "HanseMerkur could not take the booking right now. Please try again in a moment.", customerFixable: false };
+  }
+  const reason = error.message.replace(/\s+/g, " ").trim().slice(0, 200);
+  const label = error.field ? FIELD_LABELS.find(([pattern]) => pattern.test(error.field!))?.[1] : undefined;
+  if (label) {
+    return { message: `Please check "${label}". HanseMerkur says: ${reason.replace(/^[\w.\[\]]+:\s*/, "")}`, customerFixable: true };
+  }
+  if (reason && !/^HanseMerkur error \d+$/.test(reason)) {
+    return { message: `HanseMerkur could not accept these details: ${reason}`, customerFixable: true };
+  }
+  return { message: "HanseMerkur could not accept these details. Please check them and try again.", customerFixable: true };
 }

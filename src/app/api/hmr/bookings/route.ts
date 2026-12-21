@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { HmrApiError } from "@/lib/hmr/api";
+import { HmrApiError, hmrCustomerError } from "@/lib/hmr/api";
 import { hmrBookingEnabled, startHmrBooking, validateCustomer } from "@/lib/hmr/bookings";
 import { QuoteError, validateQuoteInput } from "@/lib/hmr/quotes";
 
@@ -50,8 +50,9 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof QuoteError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof HmrApiError) {
-      console.error("HMR BOOKING ERROR:", error.status, error.code, error.message, error.requestId);
-      return NextResponse.json({ error: "HanseMerkur could not take the booking right now. Please try again in a moment." }, { status: 502 });
+      console.error("HMR BOOKING ERROR:", error.status, error.code, error.field, error.message, error.requestId);
+      const { message, customerFixable } = hmrCustomerError(error);
+      return NextResponse.json({ error: message }, { status: customerFixable ? 400 : 502 });
     }
     console.error("HMR BOOKING ROUTE ERROR:", error);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
