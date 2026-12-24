@@ -28,4 +28,13 @@ export type ApplicationRow = {
   dak: { caseNumber: string; status: string } | null;
   /** HanseMerkur policy document link (HanseMerkur bookings only). */
   policyUrl?: string | null;
+  /** TK status from TK's status API (TK applications sent via the API only). */
+  tk?: {
+    insuranceApplicationId: string;
+    status: string | null;
+    label: string | null;
+    commissionStatus: string | null;
+    actions: string[];
+    checkedAt: string | null;
+  } | null;
 };

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { tkCertificateRef } from "@/lib/tk/certificate";
+import { TK_ACTION_TEXT, type TkStatus } from "@/lib/tk/status";
 
 export async function GET() {
   try {
@@ -42,8 +43,11 @@ export async function GET() {
           createdAt: "desc",
         },
       });
-    // HanseMerkur bookings are listed below from their own record.
-    const ownApplications = applications.filter((app) => !app.orderId.startsWith("HMR-"));
+    // HanseMerkur bookings and TK / DAK applications are listed below from
+    // their own records; their Application rows only carry the commission.
+    const ownApplications = applications.filter(
+      (app) => !app.orderId.startsWith("HMR-") && app.product !== "Public Health Insurance",
+    );
 
     console.log("📋 Applications found:", ownApplications.length);
 
@@ -99,6 +103,10 @@ const formattedInsuranceApps =
       // TK provisional certificate saved for this application.
       certificateAvailable:
         app.provider === "TK" && !!tkCertificateRef(app.payload),
+
+      // Latest status from TK (membership + what TK needs from the customer).
+      tkStatus:
+        app.provider === "TK" ? tkCustomerStatus((app.payload as { tkStatus?: TkStatus } | null)?.tkStatus) : null,
     }),
   );
 
@@ -168,4 +176,14 @@ console.log("✅ Total merged applications:", mergedApplications.length);
       },
     );
   }
+}
+
+/** Only what the customer needs: TK's membership status and known actions. */
+function tkCustomerStatus(status?: TkStatus) {
+  if (!status) return null;
+  return {
+    status: status.mitgliedsStatus,
+    actions: status.aktionen.map((item) => TK_ACTION_TEXT[item.aktion]).filter(Boolean),
+    changedAt: status.changedAt,
+  };
 }
