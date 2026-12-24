@@ -2,7 +2,13 @@ import { Prisma } from "@prisma/client";
 
 import { AGENT_LIKE_ROLES, referrerKeyOf } from "@/lib/commission";
 import { prisma } from "@/lib/prisma";
-import { TK_ACTION_TEXT, TK_MEMBER_STATUS_LABEL, type TkStatus } from "@/lib/tk/status";
+import {
+  TK_ACTION_TEXT,
+  TK_COMMISSION_STATUS_LABEL,
+  TK_MEMBER_STATUS_LABEL,
+  TK_ROW_STATUS,
+  type TkStatus,
+} from "@/lib/tk/status";
 import {
   PERIODS,
   parsePeriod,
@@ -363,11 +369,14 @@ export async function getApplicationRows(
       ? `${text(personal.countryCode)} ${text(personal.phoneNumber)}`.trim()
       : text(personal.phone);
 
+    const tk = publicApp && kind === "TK" ? tkInfo(publicApp.id, publicApp.payload) : null;
+
     return {
       id: app.id,
       orderId: app.orderId,
       createdAt: app.createdAt.toISOString(),
-      status: app.status,
+      // Once TK has answered, show TK's state (Active / In process / Cancelled).
+      status: (tk?.status && TK_ROW_STATUS[tk.status]) || app.status,
       name:
         `${app.firstName || text(personal.firstName)} ${app.lastName || text(personal.lastName)}`.trim(),
       email: text(personal.email) || (app.userId?.includes("@") ? app.userId : ""),
@@ -385,7 +394,7 @@ export async function getApplicationRows(
       commissionStatus: app.commissionStatus,
       extra: [...flatten(personal), ...flatten(payload.selectPlan)],
       dak: publicApp?.dakCase ?? null,
-      tk: publicApp && kind === "TK" ? tkInfo(publicApp.id, publicApp.payload) : null,
+      tk,
     };
   });
 }
@@ -399,7 +408,9 @@ function tkInfo(insuranceApplicationId: string, payload: Prisma.JsonValue): Appl
     insuranceApplicationId,
     status: status?.mitgliedsStatus ?? null,
     label: status ? TK_MEMBER_STATUS_LABEL[status.mitgliedsStatus] ?? status.mitgliedsStatus : null,
-    commissionStatus: status?.verguetungsStatus ?? null,
+    commissionStatus: status
+      ? TK_COMMISSION_STATUS_LABEL[status.verguetungsStatus] ?? status.verguetungsStatus
+      : null,
     actions: (status?.aktionen ?? []).map((item) => TK_ACTION_TEXT[item.aktion] ?? item.aktion),
     checkedAt: status?.checkedAt ?? null,
   };
