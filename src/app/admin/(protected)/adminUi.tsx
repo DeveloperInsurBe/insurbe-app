@@ -27,7 +27,7 @@ export function initials(name: string) {
 export function statusTone(status: string) {
   const value = status.toLowerCase();
 
-  if (value.includes("fail") || value.includes("reject")) {
+  if (value.includes("fail") || value.includes("reject") || value.includes("cancel")) {
     return "bg-red-50 text-red-700 border-red-200";
   }
 
