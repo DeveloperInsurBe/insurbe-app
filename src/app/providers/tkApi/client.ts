@@ -301,15 +301,18 @@ export const getTkMembershipStatus = async (antragIds: string[]): Promise<TkStat
   const ids = antragIds.filter(Boolean).slice(0, 10);
   if (!ids.length) return [];
 
-  const session = await getSession();
+  const send = async (forceRefresh: boolean) =>
+    fetch(operationUrl("status"), {
+      method: "POST",
+      headers: { ...authHeaders(await getSession(forceRefresh)), "Content-Type": "application/json" },
+      body: JSON.stringify({ antragIds: ids }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+    });
 
-  const response = await fetch(operationUrl("status"), {
-    method: "POST",
-    headers: { ...authHeaders(session), "Content-Type": "application/json" },
-    body: JSON.stringify({ antragIds: ids }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
-  });
+  let response = await send(false);
+  // Cached token may have been invalidated on TK's side; retry once.
+  if (response.status === 401) response = await send(true);
 
   const json = parseJson(await response.text());
 
