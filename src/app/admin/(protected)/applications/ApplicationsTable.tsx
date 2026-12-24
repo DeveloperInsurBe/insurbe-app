@@ -88,6 +88,79 @@ function DakStatusPill({ status }: { status: string }) {
   );
 }
 
+const TK_STATUS_TONE: Record<string, string> = {
+  Offen: "bg-gray-100 text-gray-600",
+  InBearbeitung: "bg-amber-50 text-amber-700",
+  Mitglied: "bg-emerald-50 text-emerald-700",
+  Storniert: "bg-red-50 text-red-700",
+};
+
+function TkStatusPill({ tk }: { tk: NonNullable<ApplicationRow["tk"]> }) {
+  return (
+    <span
+      className={`mt-0.5 inline-block whitespace-nowrap rounded px-1.5 py-px text-[10px] font-semibold ${tk.status ? TK_STATUS_TONE[tk.status] ?? "bg-gray-100 text-gray-600" : "bg-gray-100 text-gray-500"}`}
+    >
+      TK: {tk.label ?? "not checked yet"}
+      {tk.actions.length ? " · action needed" : ""}
+    </span>
+  );
+}
+
+/** TK status block in the detail panel, with "Check now". */
+function TkStatusSection({ tk, onChecked }: { tk: NonNullable<ApplicationRow["tk"]>; onChecked: () => void }) {
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+
+  const checkNow = async () => {
+    setChecking(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/tk/${encodeURIComponent(tk.insuranceApplicationId)}/status`, { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.error || "Could not check the status.");
+      onChecked();
+    } catch (checkError) {
+      setError((checkError as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">TK status</p>
+          <p className="mt-0.5 text-sm font-semibold text-gray-900">{tk.label ?? "Not checked yet"}</p>
+          {tk.commissionStatus ? (
+            <p className="text-xs text-gray-500">TK commission: {tk.commissionStatus}</p>
+          ) : null}
+          <p className="text-[11px] text-gray-400">
+            {tk.checkedAt ? `Checked ${formatDate(tk.checkedAt, true)}` : "Checked daily once switched on"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={checkNow}
+          disabled={checking}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-default disabled:opacity-60"
+        >
+          {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+          Check now
+        </button>
+      </div>
+      {tk.actions.length ? (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-amber-800">
+          {tk.actions.map((action) => (
+            <li key={action}>{action}</li>
+          ))}
+        </ul>
+      ) : null}
+      {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
+    </section>
+  );
+}
+
 function CommissionSelect({
   row,
   onChange,
@@ -246,6 +319,7 @@ export default function ApplicationsTable({
                   {row.orderId}
                 </p>
                 {row.dak ? <DakStatusPill status={row.dak.status} /> : null}
+                {row.tk ? <TkStatusPill tk={row.tk} /> : null}
               </div>
             </div>
 
@@ -346,6 +420,8 @@ export default function ApplicationsTable({
                 </Link>
               ) : null}
 
+              {selected.tk ? <TkStatusSection tk={selected.tk} onChecked={() => router.refresh()} /> : null}
+
               <section className="rounded-xl border border-gray-200 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
                   Commission
@@ -356,6 +432,11 @@ export default function ApplicationsTable({
                   </span>
                   <CommissionSelect row={selected} onChange={updateCommissionStatus} />
                 </div>
+                {selected.tk ? (
+                  <p className="mt-2 text-[11px] text-gray-400">
+                    Set automatically from TK (member → Approved, cancelled → Not Eligible).
+                  </p>
+                ) : null}
                 {selected.dak ? (
                   <p className="mt-2 text-[11px] text-gray-400">
                     Set automatically when DAK decides (Active → Approved, Cancelled / Not Eligible → Not Eligible).

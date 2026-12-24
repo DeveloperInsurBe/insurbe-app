@@ -26,4 +26,13 @@ export type ApplicationRow = {
   extra: [string, string][];
   /** DAK provider portal review state (DAK applications only). */
   dak: { caseNumber: string; status: string } | null;
+  /** TK status from TK's status API (TK applications sent via the API only). */
+  tk?: {
+    insuranceApplicationId: string;
+    status: string | null;
+    label: string | null;
+    commissionStatus: string | null;
+    actions: string[];
+    checkedAt: string | null;
+  } | null;
 };

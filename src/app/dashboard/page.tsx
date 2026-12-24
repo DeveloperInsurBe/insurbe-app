@@ -34,6 +34,8 @@ interface Policy {
   isDak?: boolean;
   /** TK provisional certificate download. */
   certificateUrl?: string;
+  /** Extra line under the name, e.g. what TK needs from the customer. */
+  subtitle?: string;
 }
 
 interface Document {
@@ -137,6 +139,36 @@ const STATUS_META: Record<
     nextDetail: string;
   }
 > = {
+  tk_processing: {
+    label: "In process at TK",
+    color: "text-amber-600",
+    bg: "bg-amber-50",
+    border: "border-amber-200",
+    dot: "bg-amber-400",
+    progress: 75,
+    nextStep: "TK is processing your application",
+    nextDetail: "No action is needed unless TK asks you for something.",
+  },
+  tk_member: {
+    label: "TK member",
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    border: "border-emerald-200",
+    dot: "bg-emerald-500",
+    progress: 100,
+    nextStep: "You're a TK member",
+    nextDetail: "TK sends your membership confirmation and health insurance card by post.",
+  },
+  tk_cancelled: {
+    label: "Cancelled",
+    color: "text-red-600",
+    bg: "bg-red-50",
+    border: "border-red-200",
+    dot: "bg-red-500",
+    progress: 100,
+    nextStep: "This TK application was cancelled",
+    nextDetail: "Questions? Contact support@insurbe.com.",
+  },
   completed: {
     label: "Submitted",
     color: "text-emerald-600",
@@ -347,6 +379,17 @@ export default function DashboardPage() {
           // With the DAK portal on, DAK applications get their own section below.
           apps.filter((a: { provider?: string }) => !(dakEnabled && a.provider === "DAK")).map((a: any) => {
             const isDakOrTk = a.provider === "DAK" || a.provider === "TK";
+            // Status from TK's status API, when we have one.
+            const tkStatus =
+              a.provider === "TK" && a.tkStatus
+                ? a.tkStatus.status === "Mitglied"
+                  ? "tk_member"
+                  : a.tkStatus.status === "Storniert"
+                    ? "tk_cancelled"
+                    : a.tkStatus.status === "InBearbeitung"
+                      ? "tk_processing"
+                      : null
+                : null;
             return {
               id: a.id,
 
@@ -357,7 +400,9 @@ export default function DashboardPage() {
                     ? "TK Health Insurance"
                     : "Hallesche Private Insurance",
 
-              status: isDakOrTk
+              status: tkStatus
+                ? tkStatus
+                : isDakOrTk
                 ? "completed"
                 : a.status === "completed"
                   ? "completed"
@@ -370,6 +415,11 @@ export default function DashboardPage() {
               startDate: new Date(a.createdAt).toDateString(),
 
               isDak: isDakOrTk,
+
+              subtitle:
+                a.provider === "TK" && a.tkStatus?.actions?.length
+                  ? a.tkStatus.actions.join(" ")
+                  : undefined,
 
               certificateUrl: a.certificateAvailable
                 ? `/api/customer/tk/certificate/${a.id}`
@@ -554,8 +604,11 @@ export default function DashboardPage() {
     );
   }
 
-  const inProgress = policies.filter((p) => p.status !== "completed").length;
-  const completed = policies.filter((p) => p.status === "completed").length;
+  // Only these need the customer to continue an application; all others
+  // (submitted, TK in process / member / cancelled) are with the insurer.
+  const isDone = (p: Policy) => !["incomplete", "pending", "application_updated"].includes(p.status);
+  const inProgress = policies.filter((p) => !isDone(p)).length;
+  const completed = policies.filter(isDone).length;
   const handleSignOut = () => signOut({ callbackUrl: "/login" });
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -680,7 +733,7 @@ export default function DashboardPage() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
-                      const f = policies.find((p) => p.status !== "completed");
+                      const f = policies.find((p) => !isDone(p));
                       if (f) router.push(`/application/${f.id}?resume=1`);
                     }}
                     className="self-start sm:self-center flex-shrink-0 bg-white text-blue-600 text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-2"
@@ -829,7 +882,7 @@ export default function DashboardPage() {
                       : policies
                     ).map((policy, i) => {
                       const meta = getStatusMeta(policy.status);
-                      const isCompleted = policy.status === "completed";
+                      const isCompleted = policy.status === "completed" || policy.status === "tk_member";
 
                       return (
                         <motion.div
@@ -854,6 +907,9 @@ export default function DashboardPage() {
                                 <p className="text-xs text-gray-400">
                                   Started {policy.startDate}
                                 </p>
+                                {policy.subtitle ? (
+                                  <p className="text-xs font-medium text-amber-700">{policy.subtitle}</p>
+                                ) : null}
                               </div>
                               <span
                                 className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold rounded-full border ${meta.bg} ${meta.border} ${meta.color}`}
