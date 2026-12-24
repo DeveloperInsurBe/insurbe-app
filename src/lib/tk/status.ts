@@ -36,6 +36,12 @@ export const TK_ROW_STATUS: Record<string, string> = {
   Storniert: "Cancelled",
 };
 
+/** Row status from a TK application's payload, or null while TK has not answered (or is still "Offen"). */
+export function tkRowStatus(payload: unknown): string | null {
+  const status = (payload as { tkStatus?: { mitgliedsStatus?: string } } | null)?.tkStatus?.mitgliedsStatus;
+  return (status && TK_ROW_STATUS[status]) || null;
+}
+
 /** TK's commission status (what TK pays InsurBe) in English. */
 export const TK_COMMISSION_STATUS_LABEL: Record<string, string> = {
   Offen: "Open",
