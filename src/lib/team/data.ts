@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { getDefaultCommissionRates } from "../commission";
 import { partnerCategoryOf, type PartnerCategory } from "../partnerCategory";
 import { prisma } from "../prisma";
+import { tkRowStatus } from "../tk/status";
 
 /**
  * Everything a Sales Leader (role team_admin) may see:
@@ -253,13 +254,32 @@ export async function getTeamActivity(scope: TeamScope, take = 15) {
     where: { AND: [allTeamCustomersWhere(scope), SUBMITTED] },
     orderBy: { createdAt: "desc" },
     take,
-    select: { id: true, firstName: true, lastName: true, product: true, status: true, source: true, partnerId: true, createdAt: true },
+    select: { id: true, orderId: true, firstName: true, lastName: true, product: true, status: true, source: true, partnerId: true, createdAt: true },
   });
+
+  // TK applications: show TK's state (Active / In process / Cancelled) like the admin list does.
+  const publicOrderIds = rows
+    .filter((row) => row.product === "Public Health Insurance" && row.orderId)
+    .map((row) => row.orderId as string);
+  const tkStatusByRef = new Map<string, string>();
+  if (publicOrderIds.length) {
+    const tkApps = await prisma.insuranceApplication.findMany({
+      where: { provider: "TK", OR: [{ id: { in: publicOrderIds } }, { applicationNumber: { in: publicOrderIds } }] },
+      select: { id: true, applicationNumber: true, payload: true },
+    });
+    for (const app of tkApps) {
+      const status = tkRowStatus(app.payload);
+      if (!status) continue;
+      tkStatusByRef.set(app.id, status);
+      if (app.applicationNumber) tkStatusByRef.set(app.applicationNumber, status);
+    }
+  }
+
   return rows.map((row) => ({
     id: row.id,
     customer: [row.firstName, row.lastName].filter(Boolean).join(" ").trim() || "Customer",
     product: row.product || "Private Health Insurance",
-    status: row.status,
+    status: (row.orderId && tkStatusByRef.get(row.orderId)) || row.status,
     direct: row.source === "agent" && row.partnerId === scope.teamAdminId,
     createdAt: row.createdAt.toISOString(),
   }));
