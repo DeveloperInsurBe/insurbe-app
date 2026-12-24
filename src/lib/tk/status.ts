@@ -29,6 +29,21 @@ export const TK_MEMBER_STATUS_LABEL: Record<string, string> = {
   Storniert: "Cancelled",
 };
 
+/** Admin list status once TK has answered (Offen keeps our own "Submitted"). */
+export const TK_ROW_STATUS: Record<string, string> = {
+  InBearbeitung: "In process",
+  Mitglied: "Active",
+  Storniert: "Cancelled",
+};
+
+/** TK's commission status (what TK pays InsurBe) in English. */
+export const TK_COMMISSION_STATUS_LABEL: Record<string, string> = {
+  Offen: "Open",
+  ZahlungVorbereitet: "Payment prepared",
+  Ausgezahlt: "Paid out",
+  Storniert: "Cancelled",
+};
+
 /** Customer-facing text for TK actions; unknown actions are only shown to admins. */
 export const TK_ACTION_TEXT: Record<string, string> = {
   UploadPassbild: "TK needs a passport photo for your health insurance card.",
