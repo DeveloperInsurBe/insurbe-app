@@ -8,7 +8,7 @@ import {
   type TkMessage,
 } from "@/app/providers/tkApi/client";
 import { prisma } from "../prisma";
-import { isTkStatusFinal, tkDocumentUploadEnabled, type TkStatus } from "./status";
+import { isTkStatusFinal, type TkStatus } from "./status";
 
 /**
  * SEND DOCUMENTS TO TK AFTER SUBMISSION (/dokumenteNachreichen)
@@ -18,8 +18,6 @@ import { isTkStatusFinal, tkDocumentUploadEnabled, type TkStatus } from "./statu
  * application TK already has. Files go straight to TK; we only keep a short
  * record (file names, sizes, who, when) in payload.tkUploads.
  */
-
-export { tkDocumentUploadEnabled };
 
 export type TkUploadKind = "PASSBILD" | "DOKUMENT";
 
@@ -65,7 +63,6 @@ export class TkUploadError extends Error {
 export function tkUploadAllowed(app: { provider: string; status: string; payload: unknown }) {
   const payload = (app.payload ?? {}) as Payload;
   return (
-    tkDocumentUploadEnabled() &&
     app.provider === "TK" &&
     app.status === "SUBMITTED" &&
     !!payload.tkApi?.antragId &&
@@ -212,7 +209,6 @@ export async function uploadTkDocuments(input: {
   customerEmail?: string;
   adminEmail?: string;
 }) {
-  if (!tkDocumentUploadEnabled()) throw new TkUploadError("Sending documents to TK is switched off.", 404);
 
   const app = await prisma.insuranceApplication.findUnique({
     where: { id: input.applicationId },
