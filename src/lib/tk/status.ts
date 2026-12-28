@@ -17,9 +17,6 @@ import { prisma } from "../prisma";
 
 export const tkStatusSyncEnabled = () => process.env.TK_STATUS_SYNC === "true";
 
-/** Customers and admins can send documents to TK (/dokumenteNachreichen). */
-export const tkDocumentUploadEnabled = () => process.env.TK_DOCUMENT_UPLOAD === "true";
-
 const PUBLIC_PRODUCT = "Public Health Insurance";
 const BATCH = 10; // TK accepts at most 10 antragIds per request
 const MAX_AGE_DAYS = 365;
@@ -248,10 +245,6 @@ function actionEmail(firstName: string, reference: string | null, texts: string[
     <p>Hi ${escapeHtml(firstName)},</p>
     <p>TK is processing your application and needs something from you:</p>
     <ul>${texts.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul>
-    ${
-      tkDocumentUploadEnabled()
-        ? `<p>You can upload it in your <a href="${escapeHtml(`${(process.env.NEXTAUTH_URL || "https://insurbe.com").replace(/\/$/, "")}/dashboard`)}">InsurBe dashboard</a> and we send it to TK for you. TK may also contact you by email or post.</p>`
-        : `<p>TK will contact you with the details by email or post. Please follow their instructions so your application can be completed.</p>`
-    }
+    <p>You can upload it in your <a href="${escapeHtml(`${(process.env.NEXTAUTH_URL || "https://insurbe.com").replace(/\/$/, "")}/dashboard`)}">InsurBe dashboard</a> and we send it to TK for you. TK may also contact you by email or post.</p>
     ${reference ? `<p style="color:#6b7280;font-size:13px;">Your InsurBe reference: ${escapeHtml(reference)}</p>` : ""}`);
 }
