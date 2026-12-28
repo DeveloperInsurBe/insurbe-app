@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { tkCertificateRef } from "@/lib/tk/certificate";
+import { tkCustomerUploadAllowed, tkNeedsPhoto, tkUploadRecords } from "@/lib/tk/documents";
 import { TK_ACTION_TEXT, type TkStatus } from "@/lib/tk/status";
 
 export async function GET() {
@@ -106,6 +107,15 @@ const formattedInsuranceApps =
       // Latest status from TK (membership + what TK needs from the customer).
       tkStatus:
         app.provider === "TK" ? tkCustomerStatus((app.payload as { tkStatus?: TkStatus } | null)?.tkStatus) : null,
+
+      // Customer can send TK the photo / documents TK asked for.
+      tkUpload:
+        app.provider === "TK" && tkCustomerUploadAllowed(app)
+          ? {
+              needsPhoto: tkNeedsPhoto(app.payload),
+              lastSentAt: tkUploadRecords(app.payload).filter((item) => item.ok).at(-1)?.at ?? null,
+            }
+          : null,
     }),
   );
 

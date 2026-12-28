@@ -5,6 +5,7 @@
  *   1. POST /neuaufnahmeantrag/getApiAccessToken -> JWT + cookies (30 min)
  *   2. POST /neuaufnahmeantrag/v3/einreichen     -> antragId or validation messages
  *   3. POST /neuaufnahmeantrag/v3/status         -> membership / commission status
+ *   4. POST /neuaufnahmeantrag/v3/dokumenteNachreichen -> extra documents for an antragId
  *
  * TK_API_ENV=production switches to the live endpoint; anything else uses
  * staging, where applications are validated but never processed by TK.
@@ -36,7 +37,7 @@ export type TkEnvironment = "staging" | "production";
 export const getTkEnvironment = (): TkEnvironment =>
   process.env.TK_API_ENV === "production" ? "production" : "staging";
 
-const operationUrl = (operation: "einreichen" | "status") =>
+const operationUrl = (operation: "einreichen" | "status" | "dokumenteNachreichen") =>
   getTkEnvironment() === "production"
     ? `${TK_BASE_URL}/neuaufnahmeantrag/v3/${operation}`
     : `${TK_BASE_URL}/staging/neuaufnahmeantrag/v3/${operation}`;
@@ -321,4 +322,69 @@ export const getTkMembershipStatus = async (antragIds: string[]): Promise<TkStat
   }
 
   return json.statusResponse;
+};
+
+/* -------------------------------------------------------------------------- */
+/*                            DOKUMENTE NACHREICHEN                           */
+/* -------------------------------------------------------------------------- */
+
+export type TkDocumentsResult = { ok: true } | { ok: false; status: number; messages: TkMessage[] };
+
+/**
+ * Sends extra documents (and/or a new passport photo) for an application TK
+ * already has. Same multipart format as /einreichen; at least one file.
+ */
+export const submitTkDocuments = async (
+  antragId: string,
+  comment: string,
+  attachments: TkAttachment[],
+): Promise<TkDocumentsResult> => {
+  const payload: { antragId: string; nachreichenKommentar?: string } = { antragId };
+  if (comment) payload.nachreichenKommentar = comment;
+  const { boundary, body } = buildMultipart(payload, attachments);
+
+  const deadline = Date.now() + SUBMIT_BUDGET_MS;
+  const remaining = () => deadline - Date.now();
+
+  const send = async (session: TkSession) => {
+    const timeoutMs = Math.min(SUBMIT_TIMEOUT_MS, remaining());
+    if (timeoutMs < 5000) throw new TkApiError("Not enough time left to send documents to TK", null);
+
+    try {
+      const response = await fetch(operationUrl("dokumenteNachreichen"), {
+        method: "POST",
+        headers: {
+          ...authHeaders(session),
+          "Content-Type": `multipart/mixed; boundary=${boundary}`,
+          "Content-Length": String(body.length),
+        },
+        body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return { response, text: await response.text() };
+    } catch (error) {
+      const info = describeFetchError(error);
+      throw new TkApiError(`TK dokumenteNachreichen failed: ${info.message}`, null, info.sent);
+    }
+  };
+
+  let { response, text } = await send(await getSession(false, remaining()));
+  if (response.status === 401) ({ response, text } = await send(await getSession(true, remaining())));
+
+  const json = parseJson(text);
+  if (response.ok) return { ok: true };
+
+  if (response.status === 400 && Array.isArray(json?.messages)) {
+    return {
+      ok: false,
+      status: 400,
+      messages: json.messages.map((item) => ({ code: String(item?.code ?? ""), message: String(item?.message ?? "") })),
+    };
+  }
+
+  throw new TkApiError(
+    `TK dokumenteNachreichen failed (${response.status}): ${text.trim().startsWith("<") ? "HTML error page" : text.slice(0, 300)}`,
+    response.status,
+  );
 };

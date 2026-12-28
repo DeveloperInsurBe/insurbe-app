@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import DakApplications, { type CustomerDakApplication } from "./DakApplications";
 import DakDraftsCard from "./DakDraftsCard";
+import { TkUploadPanel } from "../components/TkUploadForm";
 
 interface Policy {
   id: string;
@@ -36,6 +37,8 @@ interface Policy {
   certificateUrl?: string;
   /** Extra line under the name, e.g. what TK needs from the customer. */
   subtitle?: string;
+  /** TK asked for a photo or documents: customer can upload them here. */
+  tkUpload?: { needsPhoto: boolean; lastSentAt: string | null } | null;
 }
 
 interface Document {
@@ -420,6 +423,8 @@ export default function DashboardPage() {
                 a.provider === "TK" && a.tkStatus?.actions?.length
                   ? a.tkStatus.actions.join(" ")
                   : undefined,
+
+              tkUpload: a.provider === "TK" ? a.tkUpload ?? null : null,
 
               certificateUrl: a.certificateAvailable
                 ? `/api/customer/tk/certificate/${a.id}`
@@ -1014,6 +1019,14 @@ export default function DashboardPage() {
                                 />
                               </div>
                             </div>
+
+                            {policy.tkUpload ? (
+                              <TkUploadPanel
+                                applicationId={policy.id}
+                                needsPhoto={policy.tkUpload.needsPhoto}
+                                lastSentAt={policy.tkUpload.lastSentAt}
+                              />
+                            ) : null}
 
                             {/* Mobile buttons */}
                             <div className="flex flex-col gap-2 mt-4 sm:hidden">
