@@ -40,6 +40,8 @@ export const TK_COMMENT_MAX = 250; // TK limit
 const PHOTO_MIN_WIDTH = 300;
 const PHOTO_MIN_HEIGHT = 400;
 const CUSTOMER_UPLOADS_PER_DAY = 5;
+// The same files again within this time are a repeated click, not a new upload.
+const DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
 const RECORD_LIMIT = 30;
 
 type Payload = {
@@ -235,6 +237,14 @@ export async function uploadTkDocuments(input: {
 
   const attachments = toAttachments(input.files);
   const comment = cleanTkComment(input.comment);
+
+  const fingerprint = (files: { kind: string; name: string; size: number }[]) =>
+    files.map((file) => `${file.kind}:${file.name}:${file.size}`).sort().join("|");
+  const current = fingerprint(attachments.map((file) => ({ kind: file.kind, name: file.filename, size: file.data.length })));
+  const duplicate = tkUploadRecords(payload).find(
+    (item) => item.ok && Date.now() - Date.parse(item.at) < DUPLICATE_WINDOW_MS && fingerprint(item.files) === current,
+  );
+  if (duplicate) return duplicate;
   const record: TkUploadRecord = {
     at: new Date().toISOString(),
     by: asCustomer ? "customer" : "admin",
