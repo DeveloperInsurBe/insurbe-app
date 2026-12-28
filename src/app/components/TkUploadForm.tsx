@@ -46,6 +46,8 @@ export default function TkUploadForm({
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // Locks at once, before any await, so a double click can't send twice.
+  const sending = useRef(false);
 
   const choose = (list: FileList | null) => {
     setError("");
@@ -55,25 +57,29 @@ export default function TkUploadForm({
   };
 
   const send = async () => {
+    if (sending.current) return;
     setError("");
     if (!files.length) return setError("Please choose a file.");
     if (files.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL) {
       return setError("The files are too large. Please keep them under 4 MB in total.");
     }
-    if (kind === "PASSBILD") {
-      const size = await photoSize(files[0]);
-      if (size && (size.width < 300 || size.height < 400)) {
-        return setError(`The photo is too small (${size.width}×${size.height} px). TK needs at least 300×400 px.`);
-      }
-    }
 
-    const form = new FormData();
-    form.append("kind", kind);
-    files.forEach((file) => form.append("files", file));
-    form.append("comment", comment);
-
+    sending.current = true;
     setBusy(true);
     try {
+      if (kind === "PASSBILD") {
+        const size = await photoSize(files[0]);
+        if (size && (size.width < 300 || size.height < 400)) {
+          setError(`The photo is too small (${size.width}×${size.height} px). TK needs at least 300×400 px.`);
+          return;
+        }
+      }
+
+      const form = new FormData();
+      form.append("kind", kind);
+      files.forEach((file) => form.append("files", file));
+      form.append("comment", comment);
+
       const response = await fetch(endpoint, { method: "POST", body: form });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -88,12 +94,13 @@ export default function TkUploadForm({
     } catch {
       setError("The upload failed. Please check your connection and try again.");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <div className={`rounded-xl border border-gray-200 bg-gray-50 ${compact ? "p-3" : "p-4"} space-y-3`}>
+    <div className={`rounded-xl border border-purple-100 bg-[#faf7ff] ${compact ? "p-3" : "p-4"} space-y-3`}>
       <div className="flex flex-wrap gap-2">
         {(["PASSBILD", "DOKUMENT"] as Kind[]).map((value) => (
           <button
@@ -106,7 +113,7 @@ export default function TkUploadForm({
               if (input.current) input.current.value = "";
             }}
             className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-              kind === value ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"
+              kind === value ? "border-primary bg-primary text-white" : "border-purple-200 bg-white text-primary hover:border-primary"
             }`}
           >
             {value === "PASSBILD" ? "Passport photo" : "Document"}
@@ -126,7 +133,7 @@ export default function TkUploadForm({
         multiple={kind === "DOKUMENT"}
         accept={kind === "PASSBILD" ? PHOTO_ACCEPT : DOC_ACCEPT}
         onChange={(event) => choose(event.target.files)}
-        className="block w-full cursor-pointer text-xs text-gray-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-gray-800 file:shadow-sm"
+        className="block w-full cursor-pointer text-xs text-gray-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-purple-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary hover:file:bg-purple-100"
       />
 
       <input
@@ -135,7 +142,7 @@ export default function TkUploadForm({
         maxLength={250}
         onChange={(event) => setComment(event.target.value)}
         placeholder="Short note for TK (optional), e.g. Certificate of enrolment"
-        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-gray-500"
+        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-primary"
       />
 
       {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
@@ -145,7 +152,7 @@ export default function TkUploadForm({
         type="button"
         onClick={send}
         disabled={busy || !files.length}
-        className="cursor-pointer rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+        className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#6f08b2] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? "Sending to TK…" : "Send to TK"}
       </button>
@@ -170,7 +177,7 @@ export function TkUploadPanel({
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+          className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#6f08b2]"
         >
           {open ? "Close" : needsPhoto ? "Upload photo for TK" : "Upload document for TK"}
         </button>
