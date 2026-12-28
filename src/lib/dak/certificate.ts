@@ -106,7 +106,6 @@ export function certificateAddressLines(data: Pick<DakCertificateData, "street" 
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4
 const MARGIN = 62;
-const BRAND = rgb(0x82 / 255, 0x0a / 255, 0xd1 / 255);
 const TEXT = rgb(0.12, 0.12, 0.14);
 const MUTED = rgb(0.42, 0.45, 0.5);
 const LINE = rgb(0.86, 0.87, 0.9);
@@ -214,7 +213,7 @@ export async function buildDakCertificatePdf(data: DakCertificateData): Promise<
 
   // Title.
   y = Math.min(y, left) - 34;
-  text(page, "Preliminary Membership Confirmation", MARGIN, y, 16, bold, BRAND);
+  text(page, "Preliminary Membership Confirmation", MARGIN, y, 16, bold, TEXT);
   y -= 18;
   text(page, "Statutory health insurance with DAK-Gesundheit", MARGIN, y, 11, regular, MUTED);
   y -= 30;
