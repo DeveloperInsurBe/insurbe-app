@@ -34,5 +34,9 @@ export type ApplicationRow = {
     commissionStatus: string | null;
     actions: string[];
     checkedAt: string | null;
+    /** Admin can still send documents to TK (feature on, application open at TK). */
+    canUpload: boolean;
+    needsPhoto: boolean;
+    uploads: { at: string; by: string; files: string[]; comment?: string; ok: boolean; error?: string }[];
   } | null;
 };

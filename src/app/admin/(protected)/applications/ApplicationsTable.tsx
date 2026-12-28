@@ -7,6 +7,7 @@ import { ChevronRight, Loader2, Mail, MapPin, Phone, X } from "lucide-react";
 
 import { initials, statusTone } from "../adminUi";
 import { COMMISSION_STATUSES, type ApplicationRow } from "./shared";
+import TkUploadForm from "@/app/components/TkUploadForm";
 
 const KIND_STYLE: Record<ApplicationRow["kind"], string> = {
   TK: "bg-blue-50 text-blue-700 border-blue-200",
@@ -110,6 +111,7 @@ function TkStatusPill({ tk }: { tk: NonNullable<ApplicationRow["tk"]> }) {
 function TkStatusSection({ tk, onChecked }: { tk: NonNullable<ApplicationRow["tk"]>; onChecked: () => void }) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const checkNow = async () => {
     setChecking(true);
@@ -157,6 +159,43 @@ function TkStatusSection({ tk, onChecked }: { tk: NonNullable<ApplicationRow["tk
         </ul>
       ) : null}
       {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
+
+      {tk.uploads.length ? (
+        <div className="mt-3 border-t border-blue-100 pt-2">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Sent to TK</p>
+          <ul className="mt-1 space-y-1 text-xs text-gray-700">
+            {tk.uploads.map((item) => (
+              <li key={item.at}>
+                <span className={item.ok ? "text-green-700" : "text-red-600"}>{item.ok ? "Sent" : "Failed"}</span>{" "}
+                {formatDate(item.at, true)} by {item.by}: {item.files.join(", ")}
+                {item.comment ? <span className="text-gray-500"> ({item.comment})</span> : null}
+                {item.error ? <span className="block text-red-600">{item.error}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {tk.canUpload ? (
+        <div className="mt-3">
+          {uploadOpen ? (
+            <TkUploadForm
+              compact
+              endpoint={`/api/admin/tk/${encodeURIComponent(tk.insuranceApplicationId)}/documents`}
+              needsPhoto={tk.needsPhoto}
+              onDone={onChecked}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="cursor-pointer rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+            >
+              Send document to TK
+            </button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

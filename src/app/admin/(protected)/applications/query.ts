@@ -15,6 +15,7 @@ import {
   periodRange,
   type Period,
 } from "../partners/publicInsurance";
+import { tkNeedsPhoto, tkUploadAllowed, tkUploadRecords } from "@/lib/tk/documents";
 import type { ApplicationRow } from "./shared";
 
 export { COMMISSION_STATUSES, type ApplicationRow } from "./shared";
@@ -304,6 +305,7 @@ export async function getApplicationRows(
             id: true,
             applicationNumber: true,
             provider: true,
+            status: true,
             payload: true,
             dakCase: { select: { caseNumber: true, status: true } },
           },
@@ -369,7 +371,7 @@ export async function getApplicationRows(
       ? `${text(personal.countryCode)} ${text(personal.phoneNumber)}`.trim()
       : text(personal.phone);
 
-    const tk = publicApp && kind === "TK" ? tkInfo(publicApp.id, publicApp.payload) : null;
+    const tk = publicApp && kind === "TK" ? tkInfo(publicApp) : null;
 
     return {
       id: app.id,
@@ -400,7 +402,8 @@ export async function getApplicationRows(
 }
 
 /** TK status for the admin list; null for TK applications not sent via the API. */
-function tkInfo(insuranceApplicationId: string, payload: Prisma.JsonValue): ApplicationRow["tk"] {
+function tkInfo(app: { id: string; provider: string; status: string; payload: Prisma.JsonValue }): ApplicationRow["tk"] {
+  const { id: insuranceApplicationId, payload } = app;
   const data = (payload ?? {}) as { tkApi?: { antragId?: string | null }; tkStatus?: TkStatus };
   if (!data.tkApi?.antragId) return null;
   const status = data.tkStatus;
@@ -413,5 +416,18 @@ function tkInfo(insuranceApplicationId: string, payload: Prisma.JsonValue): Appl
       : null,
     actions: (status?.aktionen ?? []).map((item) => TK_ACTION_TEXT[item.aktion] ?? item.aktion),
     checkedAt: status?.checkedAt ?? null,
+    canUpload: tkUploadAllowed(app),
+    needsPhoto: tkNeedsPhoto(payload),
+    uploads: tkUploadRecords(payload)
+      .slice(-10)
+      .reverse()
+      .map((item) => ({
+        at: item.at,
+        by: item.by === "admin" ? item.byEmail || "Admin" : "Customer",
+        files: item.files.map((file) => `${file.kind === "PASSBILD" ? "Photo: " : ""}${file.name}`),
+        comment: item.comment,
+        ok: item.ok,
+        error: item.error,
+      })),
   };
 }
